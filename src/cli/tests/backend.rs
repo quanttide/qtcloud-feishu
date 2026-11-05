@@ -153,3 +153,39 @@ fn 取值全从调用方来() {
         fake.argv_log()[0]
     );
 }
+
+#[test]
+fn 消息动作落_messages_缓存不落原始响应() {
+    let fake = fake_lark_cli::Fake::new("backend_messages");
+    let backend = fake.backend();
+    let mut params = Map::new();
+    params.insert("sender".to_string(), json!("ou_x"));
+    let payload = backend.call("im_messages_search", params).unwrap();
+    assert_eq!(payload.value()["messages"].as_array().unwrap().len(), 2);
+
+    let files = fake_lark_cli::landed(&fake.store());
+    assert_eq!(
+        files,
+        vec![
+            "messages/index.json".to_string(),
+            "messages/om_search_1.json".to_string(),
+            "messages/om_search_2.json".to_string(),
+        ],
+        "只落加工后的实体与摘要表：{files:?}"
+    );
+    let stored: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(fake.store().join("messages/om_search_1.json")).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(stored["_sync"]["from"], "im_messages_search", "记来路");
+    assert_eq!(stored["sender"]["name"], "张果", "字段原样保留");
+
+    // 群消息列表同样落缓存
+    let mut chat = Map::new();
+    chat.insert("chat_id".to_string(), json!("oc_group"));
+    backend.call("im_chat_messages", chat).unwrap();
+    assert!(
+        fake_lark_cli::landed(&fake.store()).contains(&"messages/om_hist_1.json".to_string()),
+        "chat-messages-list 也进 messages/"
+    );
+}

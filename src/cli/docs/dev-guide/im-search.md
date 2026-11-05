@@ -10,9 +10,9 @@
 
 ## 目标
 
-保留现有 `im_messages_search` 动作，补 `query` 参数，把必填从「发言人或被 @ 人」放宽为「发言人、被 @ 人或关键词三选一」。分页、原样落盘与游标交给现有的 `resources::pull` 与 `store`，不再由业务模块自己拼命令行。
+保留现有 `im_messages_search` 动作，补 `query` 参数，把必填从「发言人或被 @ 人」放宽为「发言人、被 @ 人或关键词三选一」。分页、加工落缓存与游标交给现有的 `resources::pull` 与 `store`，不再由业务模块自己拼命令行。
 
-定义「搜聊天记录」把结果起成发送人、内容、时间、message_id 与 chat_id 五列，供下游提取或统计。搜索结果页原样留在 `raw/im/messages-search/`，拍平时丢掉的字段可以回到原文取。
+定义「搜聊天记录」把结果起成发送人、内容、时间、message_id 与 chat_id 五列，供下游提取或统计。搜索结果加工后按 `message_id` 落 `messages/` 缓存（与 provider 同构），行字段拍平时丢掉的东西回单条文件取。
 
 ## 实现方案
 
@@ -56,7 +56,7 @@
 
 - `--query` 进入命令行，`--as user` 保留；三个必填一个都不给时报错。
 - 两页夹具能拉到第二页，`cursor/<键>.json` 在整段拉完后才写入。
-- 落盘文件是未拆信封的原样响应，定义的行字段从 `data.messages` 正确取出。
+- 落盘的是加工后的 `messages/<message_id>.json` 与摘要表，定义的行字段从消息对象正确取出。
 - 假 CLI 日志显示 `+messages-search` 走的是自己的分支，没有被 `+messages` 吞掉。
 
 ## 风险与待定

@@ -10,9 +10,9 @@
 
 迁入后没有通知专用代码，只有三个基础单元加两条短定义：
 
-- `im_chat_search`：`im +chat-search --as user`，按关键词找群，落 `raw/im/chat-search/`。
-- `contact_search_user`：`contact +search-user --as user`，按关键词找人，落 `raw/contact/search-user/`，归入新的 contact 资源。
-- `im_messages_send`：`im +messages-send --as user`，向群或单聊发文本或 Markdown，落 `raw/im/messages-send/`。
+- `im_chat_search`：`im +chat-search --as user`，按关键词找群；不留盘（原始响应禁止落盘）。
+- `contact_search_user`：`contact +search-user --as user`，按关键词找人，归入新的 contact 资源；不留盘。
+- `im_messages_send`：`im +messages-send --as user`，向群或单聊发文本或 Markdown；不留盘。
 
 @ 的语法是飞书 Markdown 的 `<at user_id="ou_…"></at>`，写在定义正文里，不做函数封装。id 前缀判断不再进入实现：给 id 的调用走「按 id」定义，给名称的走「按名称」定义，两条都短，比在代码里猜前缀清楚。
 
@@ -69,7 +69,7 @@
 
 ## 验收判据
 
-- 三个动作各自拼出带 `--as user` 的命令行，落盘目录正确。
+- 三个动作各自拼出带 `--as user` 的命令行；原始响应不落盘。
 - 按名称定义能取到 `chats[0].chat_id` 与 `users[0].open_id`，正文里 @ 标签完整。
 - 找不到群或人时不发消息，错误来自必填校验。
 - 资源与动作数量断言更新后通过；假 lark-cli 的宽匹配没有吞掉新命令。

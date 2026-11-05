@@ -6,7 +6,7 @@
 //! task_list(scope="tasklists")   task tasklists list --as user --page-all
 //! ```
 //!
-//! 命令段与落盘目录都按 scope 分（`raw/task/mine/…`）；`complete` 是文字 true/false 而非 flag。
+//! 命令段按 scope 分（`+get-my-tasks` / `+get-related-tasks` / `tasklists list`）；`complete` 是文字 true/false 而非 flag。
 
 use super::action::{Action, Arg, Kind};
 

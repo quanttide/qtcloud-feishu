@@ -1,6 +1,6 @@
 # Provider API 参考
 
-qtcloud-feishu provider 的 HTTP 接口清单。本服务把本地飞书消息镜像（`messages/` 目录）通过 HTTP 读写出来：数据由 CLI 拉取器（`lark-cli` → `raw/` → `messages/`）写入，或经 `POST /messages` 上传补录。本服务不调 `lark-cli`、不调飞书 API，无独立存储。
+qtcloud-feishu provider 的 HTTP 接口清单。本服务把本地飞书消息镜像（`messages/` 目录）通过 HTTP 读写出来：数据经 `POST /messages` 上传（手工或别的系统补录）。CLI 本地另有一份结构相同的缓存（`qtcloud-feishu import` 加工写入），暂与本服务不相连。本服务不调 `lark-cli`、不调飞书 API，无独立存储。
 
 实现位于 `src/provider`，路由组装见 `cmd/server/main.go`；设计决策见 [dev-guide/provider.md](../dev-guide/provider.md)；使用说明见 [user-guide/provider.md](../user-guide/provider.md)。
 
@@ -90,7 +90,7 @@ GET /messages/{message_id}
 }
 ```
 
-- `_sync.from`：这次写入的来源——`provider api` 是上传，拉取动作名（如 `im +messages-search`）是 CLI 拉取；后写的覆盖先写的；
+- `_sync.from`：这次写入的来源——`provider api` 是本服务上传；`im_messages_search`、`import` 是 CLI 写它本地缓存时的来路（那份缓存与本服务同构）；后写的覆盖先写的；
 - 不存在回 `404 {"error":"not found"}`；`message_id` 带路径分隔符回 `400`。
 
 ## 上传

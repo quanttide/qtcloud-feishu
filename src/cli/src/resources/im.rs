@@ -9,6 +9,10 @@
 //!
 //! `with_reactions` 是反向 flag：只有明确写 false 才带 `--no-reactions`；不给就随平台默认。
 //!
+//! 两个取消息的动作（`im_chat_messages` / `im_messages_search`）是 [`Kind::Messages`]：
+//! 产出按 `message_id` 落 `messages/` 本地缓存（与 provider 同构），**不落 `raw/` 页**——
+//! 消息的事实源在云端，本地只是缓存。
+//!
 //! `im_chat_link` 的边界（实测）：调用者得是群成员；**外部群机器人身份取不到**（API 232033），
 //! 要么用用户身份，要么别拿机器人试。`validity_period` 写进请求体（`--data`）：
 //! `week` / `year` / `permanently`，不给就用群自己的设置。
@@ -42,7 +46,7 @@ pub const ACTIONS: &[Action] = &[
         ],
         needs_any: &["chat_id", "user_id"],
         landed: "chat-messages",
-        kind: Kind::Page,
+        kind: Kind::Messages,
         variants: &[],
         variants_key: "",
         defaults: &[],
@@ -94,7 +98,7 @@ pub const ACTIONS: &[Action] = &[
         ],
         needs_any: &["sender", "at_chatter"],
         landed: "messages-search",
-        kind: Kind::Page,
+        kind: Kind::Messages,
         variants: &[],
         variants_key: "",
         // 契约默认：搜索不去表情

@@ -194,23 +194,49 @@ impl Backend {
         } else {
             None
         };
-        let (action, argv, landed) = self.prepare(name, params)?;
+        let (action, argv, _landed) = self.prepare(name, params)?;
         let raw = self.run_json(&argv)?;
-        if let Some(store) = &self.store {
-            store
-                .save_response(action.resource, &landed, &raw)
-                .map_err(|err| format!("落盘失败：{err}"))?;
-        }
         let page = crate::resources::Page::new(&raw);
+        // 落盘只存加工后的数据；原始响应（含 ok/data 信封）一律不留盘。
+        if let Some(store) = &self.store {
+            match action.kind {
+                // 消息：解开信封，按 message_id 落 messages/ 缓存（与 provider 同构）
+                resources::Kind::Messages => {
+                    let messages = raw
+                        .pointer("/data/messages")
+                        .and_then(Value::as_array)
+                        .cloned()
+                        .unwrap_or_default();
+                    store
+                        .save_messages(&messages, name)
+                        .map_err(|err| format!("消息缓存写入失败：{err}"))?;
+                }
+                // 记录：解开信封，按主键落 <collection>/<id>.json（如草稿）
+                resources::Kind::Record { collection, key } => {
+                    let record = raw.get("data").cloned().unwrap_or(Value::Null);
+                    let id = record.get(key).and_then(Value::as_str).unwrap_or_default();
+                    if id.is_empty() {
+                        return Err(format!("{name} 的响应里没有 {key}，不落缓存"));
+                    }
+                    store
+                        .save_record(collection, id, &record, name)
+                        .map_err(|err| format!("{collection} 缓存写入失败：{err}"))?;
+                }
+                // 附件：字节在 download 里落
+                resources::Kind::Files => {}
+                // 其余动作没有本地消费者：不落盘
+                resources::Kind::Page => {}
+            }
+        }
         if action.logged
             && let Some(params) = &log_params
         {
             self.write_ops_log(name, action, params, &page)?;
         }
-        match action.kind {
-            resources::Kind::Page => Ok(Payload::Page(page)),
-            resources::Kind::Files => Ok(Payload::Files(self.download(&page)?)),
-        }
+        Ok(match action.kind {
+            resources::Kind::Files => Payload::Files(self.download(&page)?),
+            _ => Payload::Page(page),
+        })
     }
 
     /// dry-run：只拼命令行，不跑子进程、不落盘、不写日志。参数校验与 `call` 共用一份。
@@ -310,7 +336,7 @@ impl Backend {
         })
     }
 
-    /// 跑一条命令，回（负载, 原样信封）。信封就是你写进 raw/ 的那份东西。
+    /// 跑一条命令，回（负载, 原样信封）。信封只在内存里过一遍——解开、实体化之后才落盘，本身不留。
     fn run_json(&self, argv: &[String]) -> Result<Value, String> {
         let output = self.runner.run(&self.program, argv)?;
         let text = if output.success {

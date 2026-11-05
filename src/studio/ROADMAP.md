@@ -24,7 +24,7 @@ Studio 的实施路线：阶段目标、顺序依据、后置代价。定位（�
 数据契约（CLI 阶段二已定，2026-10-29）：
 
 - 待确认 = state 文件（`<state>/qtcloud-feishu/<流程名>.json`）里 `confirmed` 为空且 `artifacts.草稿id` 非空的条目
-- 草稿内容（收件人、主题、正文）= `raw/mail/draft-create/<页序>.json` 信封里对应字段；信封只回草稿 id 时，`to`/`subject` 从 `ops.jsonl` 兑底（正文按隐私规则不进日志，缺就报）；平台字段名会变，以落盘为准，解析失败要报出来而不是猜
+- 草稿内容（收件人、主题、正文）= `drafts/<draft_id>.json` 记录里对应字段；记录只回草稿 id 时，`to`/`subject` 从 `ops.jsonl` 兑底（正文按隐私规则不进日志，缺就报）；平台字段名会变，以落盘为准，解析失败要报出来而不是猜
 - 确认写回 = 置 `confirmed` 为当天日期 + `trail` 追加「已确认」，重复确认报错——与 CLI 的 `flow::confirm` 同一语义，不发明第二种
 
 ## 阶段三：确认写回

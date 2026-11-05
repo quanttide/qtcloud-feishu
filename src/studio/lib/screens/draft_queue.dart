@@ -142,7 +142,7 @@ class _DraftCard extends StatelessWidget {
             if (draft.missing.isNotEmpty) ...[
               const SizedBox(height: 4),
               Text(
-                '信封里缺这些字段：${draft.missing.join('、')}（以落盘为准，不猜）',
+                '记录里缺这些字段：${draft.missing.join('、')}（以落盘为准，不猜）',
                 style: Theme.of(context)
                     .textTheme
                     .bodySmall

@@ -4,6 +4,9 @@
 
 ### Added
 
+- CLI 新增 `import` 子命令（命令面第一个）：lark-cli 原始输出（文件 / 目录 / 标准输入）→ 加工 → 本地 `messages/` 缓存；不调 lark-cli、**暂不连 provider**（连接后置，本地先存云端同构结构）
+- **破坏性更新：禁止存任何 lark-cli 原始格式数据**——CLI 不再写 `raw/` 原样页，解信封、按主键实体化、补 `_sync` 后才落盘：消息进 `messages/<message_id>.json` + `index.json`（与 provider 同构）、草稿进 `drafts/<draft_id>.json`、附件进 `attachments/`；没有本地消费者的动作只进内存与操作日志
+- Studio 待确认队列改读 `drafts/` 记录（原 `raw/mail/draft-create/` 信封废除），文案「信封」→「记录」；`flutter analyze` / `flutter test` 全绿
 - 新增 `src/provider`（Go）：本地消息镜像的 HTTP 读写层——`GET /messages` 摘要列表、`GET /messages/{message_id}` 单条、`POST /messages` 按 `message_id` 覆盖上传、`GET /healthz`；与 CLI 共用同一个 `messages/` 落盘目录，不调 lark-cli、无独立存储；三份文档按 qtclass 惯例落位 `docs/{user-guide,dev-guide,api-references}/provider.md`，详见 `src/provider/CHANGELOG.md`
 - 新增草稿确认闭环（CLI ROADMAP 阶段二）：`flow::Entry` 加 `artifacts` 产物表与 `confirmed` 确认日期（旧 state 文件兼容）；迁移检查加 `已确认`；确认入口唯一 `flow::confirm`，重复确认报错；测试流程跑通「起草→停格→确认→发草稿」
 - CLI 迁入邮件发送通道（qtcloud-connect 迁入方案第 5 步的库能力）：新增 `mail_draft_create` / `mail_draft_send` 两个动作，`mail_send` 与起草均支持 `body_file`；动作共十六个

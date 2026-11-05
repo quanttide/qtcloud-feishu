@@ -58,14 +58,9 @@ fn 字段起成我们的话() {
         "游标取最新的那个日期"
     );
 
-    let files = fake_lark_cli::landed(&fake.store());
     assert!(
-        files.contains(&"raw/mail/list/0001.json".to_string()),
-        "{files:?}"
-    );
-    assert!(
-        files.contains(&"raw/mail/messages/0001.json".to_string()),
-        "两步各落一份：{files:?}"
+        fake_lark_cli::landed(&fake.store()).is_empty(),
+        "原始响应不留盘：没有本地消费者的动作不落任何文件"
     );
 }
 
@@ -160,9 +155,8 @@ fn 起草定义两步取链接填正文但不发() {
     );
     assert!(draft.contains("--to chenmo@example.com"), "{draft}");
     assert!(
-        fake_lark_cli::landed(&fake.store())
-            .contains(&"raw/mail/draft-create/0001.json".to_string()),
-        "起草也落盘，Studio 才有草稿可看"
+        fake_lark_cli::landed(&fake.store()).contains(&"drafts/mock-draft-001.json".to_string()),
+        "起草落草稿缓存，Studio 才有草稿可看"
     );
 }
 
@@ -201,8 +195,8 @@ fn 从原始数据重建后推一轮() {
     assert!(
         fake_lark_cli::landed(&fake.store())
             .iter()
-            .any(|p| p.starts_with("raw/mail/send")),
-        "发信也落盘"
+            .all(|path| !path.starts_with("raw/")),
+        "发信不留原始数据"
     );
 }
 

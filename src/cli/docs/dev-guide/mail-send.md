@@ -28,7 +28,7 @@
 
 `resources/mail.rs` 增加两项登记，并把 `mail_send` 标为写动作。
 
-`mail_draft_create` 的命令是 `["mail", "+send"]`，参数与 `mail_send` 相同：`to`、`subject`、`body`、`body_file`、`mailbox`、`attachments`；落盘名用 `draft-create`，避免与直发的 `send` 混在一个目录。`mail_draft_send` 的命令是 `["mail", "+draft-send", "--as", "user"]`，参数是 `draft_ids`，用 `Arg::Csv("--draft-id")`，落盘名 `draft-send`。
+`mail_draft_create` 的命令是 `["mail", "+send"]`，参数与 `mail_send` 相同：`to`、`subject`、`body`、`body_file`、`mailbox`、`attachments`；产出按 `draft_id` 落 `drafts/` 缓存（Studio 读它），原始响应不留盘。`mail_draft_send` 的命令是 `["mail", "+draft-send", "--as", "user"]`，参数是 `draft_ids`，用 `Arg::Csv("--draft-id")`，不留盘。
 
 `body` 与 `body_file` 互斥，登记层不表达互斥关系；命令面做校验，库层保留平台的原样错误。正文文件也必须是当前工作目录下的相对路径。
 
@@ -48,7 +48,7 @@
 
 `Backend` 加可选超时，默认三十秒，可由 `LARK_CLI_TIMEOUT` 覆盖。实现照 connect 的做法：`spawn` 加通道等待，超时报错。写动作没有超时会无限挂起，这是迁入时必须补的一项。
 
-dry-run 不执行动作：给 `Backend` 加 `plan`，复用 `Action::argv` 返回命令行与落盘名。命令面有 `--dry-run` 时调用它打印；库层不落盘、不写日志。参数校验、位置参数与默认值的逻辑要在 `call` 与 `plan` 之间共用一份，避免两边各写一套。
+dry-run 不执行动作：给 `Backend` 加 `plan`，复用 `Action::argv` 返回的命令行。命令面有 `--dry-run` 时调用它打印；库层不落盘、不写日志。参数校验、位置参数与默认值的逻辑要在 `call` 与 `plan` 之间共用一份，避免两边各写一套。
 
 ### 模板
 
@@ -77,4 +77,4 @@ dry-run 不执行动作：给 `Backend` 加 `plan`，复用 `Action::argv` 返�
 - `--to` 的文档写的是重复 flag，现有实现传逗号串；迁入前用真 CLI 冒烟确认，必要时把 `to` 改成 `Arg::Csv` 并按平台要求展开。
 - 返回 id 的字段随是否直发而变：草稿是 `draft_id`，直发是 `message_id`。定义里用 `draft_id|message_id` 的备用取值，不在代码里分支。
 - 草稿确认进流程需要执行器保存草稿 id，状态结构要加产物字段；这是第二阶段的事，不阻塞第一版删除 connect 代码。
-- 操作日志与 `raw/` 的一致性：日志写失败时动作已发生，只能人工补记；这是刻意保留的 fail-closed 行为。
+- 操作日志的一致性：日志写失败时动作已发生，只能人工补记；这是刻意保留的 fail-closed 行为。

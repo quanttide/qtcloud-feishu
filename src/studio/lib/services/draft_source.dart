@@ -6,9 +6,9 @@ import 'dart:io';
 /// 契约（CLI ROADMAP 阶段二，2026-10-29）：
 /// - 待确认 = state 文件（`<state>/qtcloud-feishu/<流程名>.json`）里 `confirmed` 为空
 ///   且 `artifacts.草稿id` 非空的条目
-/// - 草稿内容 = 信封（`raw/mail/draft-create/<页序>.json`）优先；信封只回草稿 id 时，
+/// - 草稿内容 = 记录（`drafts/<draft_id>.json`）优先；记录只回草稿 id 时，
 ///   收件人与主题从 `ops.jsonl` 的操作日志兜底（同一份 CLI 契约的另一处落盘）；
-///   正文按隐私规则不进日志，信封没有就报缺——平台字段名会变，以落盘为准，不猜
+///   正文按隐私规则不进日志，记录没有就报缺——平台字段名会变，以落盘为准，不猜
 /// - 确认写回不在这：那是 ROADMAP 阶段三（与 CLI 的 `flow::confirm` 同一语义）
 ///
 /// web 静态产物读不了本地目录，这条通路只在桌面形态成立；上云时换成服务封装，
@@ -30,7 +30,7 @@ class PendingDraft {
   final String subject;
   final String body;
   final DateTime? recordedAt;
-  final List<String> missing; // 信封里没找到的字段名——报出来，不猜
+  final List<String> missing; // 记录里没找到的字段名——报出来，不猜
 }
 
 class DraftLoad {
@@ -58,7 +58,7 @@ class XdgDraftSource implements DraftSource {
   /// `<state>/qtcloud-feishu`：流程状态文件在这。
   final Directory stateDir;
 
-  /// `<data>/qtcloud-feishu`：raw/ 镜像在这。
+  /// `<data>/qtcloud-feishu`：加工后的缓存在这（`messages/`、`drafts/`）。
   final Directory dataDir;
 
   static Directory _xdgDir(String env, List<String> fallback) {
@@ -101,27 +101,25 @@ class XdgDraftSource implements DraftSource {
       }
     }
 
-    // 信封按 draft_id 对上；字段以落盘为准，缺哪个记哪个
+    // 草稿记录按 draft_id 对上；字段以落盘为准，缺哪个记哪个
     final envelopes = <String, _Envelope>{};
-    final rawDir = Directory('${dataDir.path}/raw/mail/draft-create');
-    if (rawDir.existsSync()) {
-      for (final file in _jsonFiles(rawDir)) {
+    final draftsDir = Directory('${dataDir.path}/drafts');
+    if (draftsDir.existsSync()) {
+      for (final file in _jsonFiles(draftsDir)) {
         try {
-          final envelope = jsonDecode(await file.readAsString());
-          if (envelope is! Map<String, dynamic>) continue;
-          final data = envelope['data'];
-          if (data is! Map<String, dynamic>) continue;
-          final id = data['draft_id'] as String?;
+          final record = jsonDecode(await file.readAsString());
+          if (record is! Map<String, dynamic>) continue;
+          final id = record['draft_id'] as String?;
           if (id != null && id.isNotEmpty) {
-            envelopes[id] = _Envelope(data, file.lastModifiedSync());
+            envelopes[id] = _Envelope(record, file.lastModifiedSync());
           }
         } catch (e) {
-          problems.add('草稿信封读不出来 ${file.path}：$e');
+          problems.add('草稿记录读不出来 ${file.path}：$e');
         }
       }
     }
 
-    // 操作日志：起草动作记了 to/subject 与草稿 id，信封缺字段时从这里兑底
+    // 操作日志：起草动作记了 to/subject 与草稿 id，记录缺字段时从这里兑底
     final logged = <String, Map<String, dynamic>>{};
     final opsFile = File('${stateDir.path}/ops.jsonl');
     if (opsFile.existsSync()) {
@@ -146,7 +144,7 @@ class XdgDraftSource implements DraftSource {
     pending.forEach((candidate, draftId) {
       final envelope = envelopes[draftId];
       if (envelope == null) {
-        problems.add('草稿 $draftId（$candidate）在 raw/mail/draft-create/ 里没有对应信封');
+        problems.add('草稿 $draftId（$candidate）在 drafts/ 里没有对应记录');
         drafts.add(PendingDraft(
           draftId: draftId,
           candidate: candidate,
@@ -154,16 +152,16 @@ class XdgDraftSource implements DraftSource {
           subject: '',
           body: '',
           recordedAt: null,
-          missing: ['信封'],
+          missing: ['记录'],
         ));
         return;
       }
       final missing = <String>[];
       final ops = logged[draftId] ?? const <String, dynamic>{};
       String pick(String key) {
-        final fromEnvelope = envelope.data[key];
-        if (fromEnvelope is String && fromEnvelope.isNotEmpty) {
-          return fromEnvelope;
+        final fromRecord = envelope.data[key];
+        if (fromRecord is String && fromRecord.isNotEmpty) {
+          return fromRecord;
         }
         final fromOps = ops[key];
         if (fromOps is String && fromOps.isNotEmpty) {

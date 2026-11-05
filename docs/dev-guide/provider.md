@@ -1,6 +1,6 @@
 # qtcloud-feishu provider 设计
 
-职责一句话：**本地飞书消息镜像的 HTTP 读写层**。不调 `lark-cli`、不调飞书 API、不建第二套存储——读写 CLI 拉取器落盘的同一个 `messages/` 目录。
+职责一句话：**本地飞书消息镜像的 HTTP 读写层**。不调 `lark-cli`、不调飞书 API、不建第二套存储——读写本地 `messages/` 目录（CLI 也有一个结构相同的本地缓存，两边暂不相连）。
 
 结构对齐 qtclass provider（`cmd/server` + `internal/*`，Go 标准库 `net/http` 方法路由，零第三方依赖）。
 
@@ -8,13 +8,16 @@
 
 ```text
 qtcloud-feishu CLI（Rust）        qtcloud-feishu provider（Go）
-  lark-cli → raw/ 原样页            读 messages/ → HTTP
-          → messages/ 对象   ←共享→   POST /messages → messages/ 对象
+  lark-cli 原始输出 → 加工           读 messages/ → HTTP
+          → messages/ 缓存   结构同构   POST /messages → messages/ 对象
+                （暂不相连，连接后置）
 ```
 
-- **拉取归 CLI**：翻页、游标、`raw/` 留档都是 `store.rs` 的事，provider 不碰 `raw/`，也不发起拉取；
+- **取数与加工归 CLI**：调 `lark-cli`、翻页、游标、解信封落 `messages/` 都是 `store.rs` 的事；
+  **原始响应禁止落盘**，provider 不碰 CLI 的目录，也不发起拉取；
 - **服务归 provider**：过滤、翻页、上传是 HTTP 的事，CLI 不提供 HTTP；
-- 两边只共享磁盘上的 `messages/` 目录与同一套覆盖规则。
+- 两边**结构同构**（同一套 `messages/<message_id>.json` + `index.json` 规则）；当前不相连——
+  CLI 不连 provider，连接后置。
 
 ## 2. 存储格式
 

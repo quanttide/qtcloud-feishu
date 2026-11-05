@@ -18,7 +18,7 @@ void main() {
 
   Future<DraftLoad>? pendingLoad;
 
-  /// 造一套最小落盘：state 文件 + 草稿信封。
+  /// 造一套最小落盘：state 文件 + 草稿记录。
   void writeLanding({
     String confirmed = '',
     bool withDraftId = true,
@@ -43,16 +43,14 @@ void main() {
     final dataDir = Directory('${root.path}/data/qtcloud-feishu')
       ..createSync(recursive: true);
     if (withEnvelope) {
-      final rawDir = Directory('${dataDir.path}/raw/mail/draft-create')
+      final draftsDir = Directory('${dataDir.path}/drafts')
         ..createSync(recursive: true);
-      File('${rawDir.path}/0001.json').writeAsStringSync(jsonEncode({
-        'ok': true,
-        'data': {
-          'draft_id': 'mock-draft-001',
-          'to': 'chenmo@example.com',
-          'subject': '量潮实训基地 · 群二维码',
-          'body': envelopeBody,
-        },
+      File('${draftsDir.path}/mock-draft-001.json').writeAsStringSync(jsonEncode({
+        'draft_id': 'mock-draft-001',
+        'to': 'chenmo@example.com',
+        'subject': '量潮实训基地 · 群二维码',
+        'body': envelopeBody,
+        '_sync': {'at': '2026-10-13T10:00:00', 'from': 'mail_draft_create'},
       }));
     }
     pendingLoad = XdgDraftSource(stateDir: stateDir, dataDir: dataDir).load();
@@ -80,7 +78,7 @@ void main() {
     expect(draft.to, 'chenmo@example.com');
     expect(draft.subject, '量潮实训基地 · 群二维码');
     expect(draft.body, '扫码进群');
-    expect(draft.recordedAt, isNotNull, reason: '落盘时间取信封文件的修改时间');
+    expect(draft.recordedAt, isNotNull, reason: '落盘时间取记录文件的修改时间');
     expect(draft.missing, isEmpty);
     expect(load.problems, isEmpty);
   });
@@ -91,15 +89,15 @@ void main() {
     expect(load.drafts, isEmpty);
   });
 
-  test('草稿 id 没有对应信封要报出来，不猜', () async {
+  test('草稿 id 没有对应记录要报出来，不猜', () async {
     writeLanding(withEnvelope: false);
     final load = await pendingLoad!;
     expect(load.drafts, hasLength(1), reason: '条目还在，只是内容缺');
-    expect(load.drafts.single.missing, ['信封']);
-    expect(load.problems.single, contains('没有对应信封'));
+    expect(load.drafts.single.missing, ['记录']);
+    expect(load.problems.single, contains('没有对应记录'));
   });
 
-  test('信封缺字段逐个记下', () async {
+  test('记录缺字段逐个记下', () async {
     final stateDir = Directory('${root.path}/state/qtcloud-feishu')
       ..createSync(recursive: true);
     File('${stateDir.path}/招聘.json').writeAsStringSync(jsonEncode({
@@ -113,11 +111,12 @@ void main() {
     }));
     final dataDir = Directory('${root.path}/data/qtcloud-feishu')
       ..createSync(recursive: true);
-    final rawDir = Directory('${dataDir.path}/raw/mail/draft-create')
+    final draftsDir = Directory('${dataDir.path}/drafts')
       ..createSync(recursive: true);
-    File('${rawDir.path}/0001.json').writeAsStringSync(jsonEncode({
-      'ok': true,
-      'data': {'draft_id': 'mock-draft-001', 'subject': '只有主题'},
+    File('${draftsDir.path}/mock-draft-001.json').writeAsStringSync(jsonEncode({
+      'draft_id': 'mock-draft-001',
+      'subject': '只有主题',
+      '_sync': {'at': '2026-10-13T10:00:00', 'from': 'mail_draft_create'},
     }));
     final load =
         await XdgDraftSource(stateDir: stateDir, dataDir: dataDir).load();
@@ -125,7 +124,7 @@ void main() {
     expect(load.drafts.single.subject, '只有主题');
   });
 
-  test('信封只回草稿 id 时收件人与主题从操作日志兑底', () async {
+  test('记录只回草稿 id 时收件人与主题从操作日志兑底', () async {
     final stateDir = Directory('${root.path}/state/qtcloud-feishu')
       ..createSync(recursive: true);
     File('${stateDir.path}/招聘.json').writeAsStringSync(jsonEncode({
@@ -154,18 +153,18 @@ void main() {
     ].join('\n'));
     final dataDir = Directory('${root.path}/data/qtcloud-feishu')
       ..createSync(recursive: true);
-    final rawDir = Directory('${dataDir.path}/raw/mail/draft-create')
+    final draftsDir = Directory('${dataDir.path}/drafts')
       ..createSync(recursive: true);
-    File('${rawDir.path}/0001.json').writeAsStringSync(jsonEncode({
-      'ok': true,
-      'data': {'draft_id': 'mock-draft-001'},
+    File('${draftsDir.path}/mock-draft-001.json').writeAsStringSync(jsonEncode({
+      'draft_id': 'mock-draft-001',
+      '_sync': {'at': '2026-10-13T10:00:00', 'from': 'mail_draft_create'},
     }));
     final load =
         await XdgDraftSource(stateDir: stateDir, dataDir: dataDir).load();
     final draft = load.drafts.single;
     expect(draft.to, 'chenmo@example.com', reason: '从操作日志兑底');
     expect(draft.subject, '面试邀请');
-    expect(draft.missing, ['body'], reason: '正文按隐私规则不进日志，信封没有就报缺');
+    expect(draft.missing, ['body'], reason: '正文按隐私规则不进日志，记录没有就报缺');
   });
 
   test('状态文件是坏 JSON 记进问题清单，不影响别的条目', () async {
@@ -183,16 +182,14 @@ void main() {
     }));
     final dataDir = Directory('${root.path}/data/qtcloud-feishu')
       ..createSync(recursive: true);
-    final rawDir = Directory('${dataDir.path}/raw/mail/draft-create')
+    final draftsDir = Directory('${dataDir.path}/drafts')
       ..createSync(recursive: true);
-    File('${rawDir.path}/0001.json').writeAsStringSync(jsonEncode({
-      'ok': true,
-      'data': {
-        'draft_id': 'mock-draft-002',
-        'to': 'herui@example.com',
-        'subject': '主题',
-        'body': '正文',
-      },
+    File('${draftsDir.path}/mock-draft-002.json').writeAsStringSync(jsonEncode({
+      'draft_id': 'mock-draft-002',
+      'to': 'herui@example.com',
+      'subject': '主题',
+      'body': '正文',
+      '_sync': {'at': '2026-10-13T10:00:00', 'from': 'mail_draft_create'},
     }));
     final load =
         await XdgDraftSource(stateDir: stateDir, dataDir: dataDir).load();

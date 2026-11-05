@@ -79,16 +79,16 @@ void main() {
       subject: '主题',
       body: '正文',
       recordedAt: null,
-      missing: ['信封'],
+      missing: ['记录'],
     );
     await tester.pumpWidget(StudioApp(
         source: _FakeSource(const DraftLoad(
             available: true,
             drafts: [draft],
-            problems: ['草稿 demo-draft-002 没有对应信封']))));
+            problems: ['草稿 demo-draft-002 没有对应记录']))));
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('没有对应信封'), findsOneWidget, reason: '问题要在');
+    expect(find.textContaining('没有对应记录'), findsOneWidget, reason: '问题要在');
     expect(find.text('主题 · herui@example.com'), findsOneWidget,
         reason: '列表不能被问题顶掉');
   });

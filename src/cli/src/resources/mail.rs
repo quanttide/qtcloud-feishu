@@ -1,6 +1,7 @@
 //! mail 域：列摘要、取正文、起草、直发、发草稿、下附件——六个动作，三个写（起草/直发/发草稿）。
 //!
-//! 落盘：`raw/mail/<动作>/<页序>.json`；附件原件另落 `raw/mail/attachments/<附件id>/<原文件名>`。
+//! 落盘：起草按 `drafts/<draft_id>.json` 存加工后的草稿记录（Studio 读它）；附件原件另落
+//! `attachments/<附件id>/<原文件名>`；**原始响应一律不留盘**。
 //!
 //! ```text
 //! mail_list                  mail +triage         按文件夹（收件箱 / Spam …）列摘要
@@ -74,7 +75,10 @@ pub const ACTIONS: &[Action] = &[
         ],
         needs_any: &[],
         landed: "draft-create",
-        kind: Kind::Page,
+        kind: Kind::Record {
+            collection: "drafts",
+            key: "draft_id",
+        },
         variants: &[],
         variants_key: "",
         defaults: &[],

@@ -9,8 +9,8 @@
 //! - `command`：固定命令段，如 `["mail", "+triage"]`
 //! - `params`：参数名 → 怎么变成 argv 片段（普通 flag 直接给，要改写值的给函数）
 //! - `needs_any`：必填参数（写一个就够的那些，如 chat_id / user_id）
-//! - `landed`：落盘目录名：`raw/<资源>/<这个名字>/<页序>.json`
-//! - `kind`：`Page`＝一页负载；`Files`＝一批原件（只有取附件是这一类）
+//! - `landed`：登记时的落盘目录名（历史登记项：原始响应已禁止落盘，当前仅作登记保留）
+//! - `kind`：`Page`＝一页负载；`Files`＝一批原件（只有取附件是这一类）；`Messages`＝一页消息（落本地缓存）
 //! - `variants` / `variants_key`：同一个动作换命令段（如 task 的三种取法）
 
 use serde_json::{Map, Value};
@@ -101,6 +101,13 @@ pub enum Kind {
     Page,
     /// 一批原件（取附件）：先取地址，再把字节落到 attachments/。
     Files,
+    /// 一页消息：按 `message_id` 落 `messages/`（与 provider 同构的本地缓存），不落原始响应。
+    Messages,
+    /// 一条记录：解开信封后按主键落 `<collection>/<id>.json`（如草稿）。
+    Record {
+        collection: &'static str,
+        key: &'static str,
+    },
 }
 
 /// 一个飞书动作的登记。

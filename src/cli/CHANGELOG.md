@@ -4,6 +4,17 @@
 
 ### Added
 
+- CLI 新增 `import` 子命令（命令面第一个）：入参是 lark-cli 原始输出（信封页 / 消息数组 / 单条，
+  文件、目录或标准输入），加工后落本地 `messages/`；不调 lark-cli、暂不连 provider
+- **破坏性更新：禁止存任何 lark-cli 原始格式数据**——`Backend::call` 不再写 `raw/` 原样页，
+  解信封、按主键实体化、补 `_sync` 后才落盘：消息进 `messages/<message_id>.json` + `index.json`
+  （与 provider 同构）、草稿进 `drafts/<draft_id>.json`、附件进 `attachments/`；
+  没有本地消费者的动作只进内存与操作日志；`store.rs` 的 `save_response` / `raw_dir` / `next_seq` 删除
+- `Kind` 加 `Messages` 与 `Record{collection, key}` 两种产出形状：`im_chat_messages` /
+  `im_messages_search` 落消息缓存，`mail_draft_create` 落草稿缓存（Studio 改读 `drafts/`）
+- 新增 `tests/import.rs`：信封/数组/单条三种入参、目录跳过 `index.json` 并去重、
+  加工落缓存计数、子命令文件与标准输入两条端到端；其余 raw 落盘断言改为「不留盘」断言
+
 - 新增 `docs/consumption.md`：通用的增量消费模型（Source → Observation → Subscription → Consumer → Checkpoint），
   回答 qtcloud-feishu#1。含五个概念的边界、Position 与读位和 State 的分工、一次摄取多次分发的日志布局、
   至少一次语义下的提交协议与幂等策略、与 `engine.rs` 增量声明及 `store.rs` 落盘契约的接入方式、

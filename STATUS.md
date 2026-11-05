@@ -26,14 +26,14 @@
 | `internal/handler/` | HTTP：过滤参数、状态码、统一 `{"error":…}` 形态 |
 | `internal/config/` | 环境变量（`LISTEN_ADDR` / `MIRROR_DIR` / `XDG_DATA_HOME`），规则同 `src/cli/src/paths.rs` |
 
-- 定位：读写 CLI 拉取器落盘的同一个 `messages/` 目录，不调 lark-cli、无独立存储；拉取归 CLI，服务归 provider
+- 定位：读写本地 `messages/` 目录，不调 lark-cli、无独立存储；**CLI 暂不连 provider**（两边结构同构、各存各的，连接后置）；取数与加工归 CLI，服务归 provider
 - 文档三件套按 qtclass 惯例：`docs/user-guide/provider.md`、`docs/dev-guide/provider.md`、`docs/api-references/provider.md`
 - 已知边界：无认证（只监听本机/内网）、`create_time` 分钟精度翻页有重复/漏、按发送人只匹配名字——取舍见 dev-guide
 - 验证：`gofmt -l .` / `go vet ./...` / `go test ./...`（16 项）
 
 ## Studio 进度
 
-起点页待确认队列已接真数据（2026-10-29，`lib/services/draft_source.dart` 直读 CLI 的 XDG 落盘）：三种状态文案分开，字段缺失原样报出；按钮仍禁用（确认写回是阶段三）。
+起点页待确认队列已接真数据（2026-10-29，`lib/services/draft_source.dart` 直读 CLI 的 XDG 落盘；数据源 2026-11-05 起为 `drafts/` 记录，原 `raw/mail/draft-create/` 信封废除）：三种状态文案分开，字段缺失原样报出；按钮仍禁用（确认写回是阶段三）。
 
 - 定位：与 CLI 共用同一套文件契约（资源登记、流程定义、落盘、游标），CLI 执行落盘、Studio 看与确认；不实现第二套飞书调用
 - 数据通路：桌面形态直读；web 读不了本地目录，上云时换服务封装（`DraftSource` 形状不变）
@@ -42,7 +42,9 @@
 
 ## CLI 进度
 
-**命令面未定义**：`main.rs` 保持骨架，子命令等形状定形后再接。库目标先行为测试与将来的命令面服务。
+**命令面起步**：`main.rs` 只有 `import` 一个子命令——入参是 lark-cli 原始输出（文件 / 目录 / 标准输入），加工后落本地 `messages/` 缓存；不调 lark-cli、**暂不连 provider**。其余子命令等形状定形再接。
+
+**原始响应禁止落盘**（2026-11-05 破坏性更新，`raw/` 页式留档废除）：lark-cli 原始结构只在内存里过一遍，解信封、按主键实体化、补 `_sync` 后才落盘——消息进 `messages/`（与 provider 同构）、草稿进 `drafts/`（Studio 改读它）、附件进 `attachments/`；没有本地消费者的动作只进内存与操作日志。
 
 ### 骨架（已成形）
 
@@ -53,9 +55,10 @@
 | `src/resources/` | 基础单元：六资源十六个动作，登记即契约，按飞书资源分文件（action/base/doc/im/mail/task/vc） |
 | `engine.rs` | 串联器：读定义，把定义展开成一串基础单元的活动 |
 | `flow.rs` | 执行器：读流程与定义推格（检查成立才推、动作先做失败不挪格） |
-| `store.rs` | 落盘契约：`raw/<资源>/<动作>/<页序>.json` + 附件 + 游标 |
+| `store.rs` | 落盘契约：`messages/` + `drafts/` + `attachments/` + `cursor/`（只存加工后的数据） |
 | `paths.rs` | 本机路径：按 XDG 基目录规范取 data / state / config / cache |
-| `backend.rs` | 后端：拼 argv、跑 lark-cli、解信封、落盘 |
+| `backend.rs` | 后端：拼 argv、跑 lark-cli、解信封、加工后落缓存（原始响应不留盘） |
+| `import.rs` | 导入：lark-cli 原始结构 → 加工 → 本地 `messages/` 缓存 |
 
 - 测试全在 `tests/`（含假 lark-cli 与夹具），测试自写临时目录；`src/` 只放实现
 - 示例：`examples/qtrecurit.rs` + `examples/pipelines/send-invite-email.yaml`（招聘邀约流程，入口用群邀请链接）

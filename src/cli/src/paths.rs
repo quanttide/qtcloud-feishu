@@ -2,16 +2,16 @@
 //!
 //! ```text
 //! 存什么                          目录                                    环境变量         缺省
-//! 飞书原样留档（镜像）            <data>/qtcloud-feishu/                  XDG_DATA_HOME    ~/.local/share
-//!   其中的 raw/ 与 cursor/ 就在这个目录里
+//! 飞书数据缓存（镜像）            <data>/qtcloud-feishu/                  XDG_DATA_HOME    ~/.local/share
+//!   其中的 messages/、drafts/、attachments/ 与 cursor/ 就在这个目录里
 //! 流程状态（谁在哪一格）          <state>/qtcloud-feishu/<名字>.json       XDG_STATE_HOME   ~/.local/state
 //! 定义与流程（我们的话）          <config>/qtcloud-feishu/<名字>.yaml      XDG_CONFIG_HOME  ~/.config
 //! 纯可重建的中间产物              <cache>/qtcloud-feishu/                  XDG_CACHE_HOME   ~/.cache
 //! ```
 //!
-//! 为什么这么分：镜像里的 `raw/` 是**一页一份、从覆盖**的留档（页序只加不改），飞书那边给不回
-//! 当时那一页，所以它算数据而不是缓存；流程状态能重建，但重启后要还在，落在 state；
-//! 定义与流程是配置；将来渲染出来的 CSV / HTML 这类随时能重做的，落 cache。
+//! 为什么这么分：镜像里存的是**加工后的实体**（消息、草稿），只加不改可覆盖——事实源在飞书
+//! 与云端，本地是缓存，但它算数据而不是 cache（cache 是随时可重做的中间产物）；流程状态能重建，
+//! 但重启后要还在，落在 state；定义与流程是配置；将来渲染出来的 CSV / HTML 这类随时能重做的，落 cache。
 //!
 //! 规矩（照规范）：变量**没设或为空**用缺省；变量给了**相对路径**当没设（规范要求绝对路径）；
 //! `HOME` 也没有就报错，不猜。
@@ -49,7 +49,7 @@ fn env(key: &str) -> Option<String> {
     std::env::var(key).ok()
 }
 
-/// 镜像根：`raw/<资源>/<动作>/<页序>.json`、`raw/mail/attachments/…`、`cursor/` 都在它下面。
+/// 镜像根：`messages/`、`drafts/`、`attachments/`、`cursor/` 都在它下面（只存加工后的数据）。
 pub fn mirror_dir() -> Result<PathBuf, String> {
     locate("XDG_DATA_HOME", &[".local", "share"], &env)
 }

@@ -8,9 +8,9 @@
 
 ## 目标
 
-本仓只交付输入侧：搜索动作、原样镜像与行字段契约，见 [聊天记录搜索](im-search.md)。不引入 LLM 依赖，不读 `DEEPSEEK_API_KEY`，不写提示词，不定义提取结果的 schema。
+本仓只交付输入侧：搜索动作、消息缓存与行字段契约，见 [聊天记录搜索](im-search.md)。不引入 LLM 依赖，不读 `DEEPSEEK_API_KEY`，不写提示词，不定义提取结果的 schema。
 
-提取逻辑迁到领域仓：qtrecurit 保留招聘政策提示词与输出路径，qtclass 的同类示例归课堂域。它们从适配层的行数据或 `raw/` 镜像取输入，模型调用与输出格式不变。
+提取逻辑迁到领域仓：qtrecurit 保留招聘政策提示词与输出路径，qtclass 的同类示例归课堂域。它们从适配层的行数据或 `messages/` 缓存取输入，模型调用与输出格式不变。
 
 ## 实现方案
 
@@ -18,13 +18,13 @@
 
 「搜聊天记录」定义给出五列：发送人、内容、时间、message_id 与 chat_id。示例把行拼成 `[时间] 发送人: 内容` 的文本，这个格式由消费侧决定，适配层不提供拼接函数。
 
-需要更多上下文时读 `raw/im/messages-search/<页序>.json`。原样响应里有 mentions、reactions 等被拍平时丢掉的字段，领域侧可以按 message_id 回查。
+需要更多上下文时读 `messages/<message_id>.json`：单条缓存里有 mentions、reactions 等行字段拍平时丢掉的字段，领域侧按 message_id 回查。
 
 ### 领域侧改动
 
 qtrecurit 与 qtclass 的示例迁出本仓，建议落到各自领域仓的 `examples/` 或工具目录，依赖 `qtcloud-feishu-cli` 作为库，用一个薄封装调用定义或 `pull`。提示词、输出路径与 YAML 序列化保持原样，测试用固定输入与假模型，不联网。
 
-领域仓不想依赖 Rust 库时，也可以只读镜像目录：`raw/im/messages-search/` 加 `cursor/`，用任意语言解析。这是最低耦合的备选。
+领域仓不想依赖 Rust 库时，也可以只读缓存目录：`messages/` 加 `cursor/`，用任意语言解析。这是最低耦合的备选。
 
 ### 隐私边界
 

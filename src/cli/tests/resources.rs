@@ -72,18 +72,11 @@ fn 起草直发发草稿三个动作各拼各的命令行() {
         "发信必须用用户身份：{draft_send}"
     );
 
-    // 落盘目录分开，起草不混进直发的目录
+    // 只有起草留缓存（Studio 读）；直发与发草稿不留原始数据
     let files = fake_lark_cli::landed(&fake.store());
-    assert!(
-        files.contains(&"raw/mail/draft-create/0001.json".to_string()),
-        "{files:?}"
-    );
-    assert!(
-        files.contains(&"raw/mail/send/0001.json".to_string()),
-        "{files:?}"
-    );
-    assert!(
-        files.contains(&"raw/mail/draft-send/0001.json".to_string()),
+    assert_eq!(
+        files,
+        vec!["drafts/mock-draft-001.json".to_string()],
         "{files:?}"
     );
 }
@@ -143,23 +136,18 @@ fn 按登记拼出命令行() {
 }
 
 #[test]
-fn 按登记把原样响应落盘() {
+fn 原始响应不留盘() {
     let fake = fake_lark_cli::Fake::new("res_landed");
     let backend = fake.backend();
     let mut params = Map::new();
     params.insert("folder".to_string(), json!("收件箱"));
     let payload = backend.call("mail_list", params).unwrap();
-    assert_eq!(payload.value()["count"], 2);
+    assert_eq!(payload.value()["count"], 2, "负载照常返回给调用方");
 
-    assert_eq!(
-        fake_lark_cli::landed(&fake.store()),
-        vec!["raw/mail/list/0001.json"]
+    assert!(
+        fake_lark_cli::landed(&fake.store()).is_empty(),
+        "没有本地消费者的动作：盘上不许出现原始响应"
     );
-    let raw: serde_json::Value = serde_json::from_str(
-        &std::fs::read_to_string(fake.store().join("raw/mail/list/0001.json")).unwrap(),
-    )
-    .unwrap();
-    assert_eq!(raw["ok"], true, "落盘的是未解信封的原样响应");
 }
 
 #[test]
@@ -203,19 +191,18 @@ fn 取群链接可以要求长期有效() {
 }
 
 #[test]
-fn 任务动作的三种取法各换命令段与落盘目录() {
+fn 任务动作的三种取法各换命令段() {
     let fake = fake_lark_cli::Fake::new("res_task");
     let backend = fake.backend();
     for scope in ["mine", "related", "tasklists"] {
         let mut params = Map::new();
         params.insert("scope".to_string(), json!(scope));
         backend.call("task_list", params).unwrap();
-        let expected = format!("raw/task/{scope}/0001.json");
-        assert!(
-            fake_lark_cli::landed(&fake.store()).contains(&expected),
-            "scope={scope} 该落到 {expected}"
-        );
     }
+    assert!(
+        fake_lark_cli::landed(&fake.store()).is_empty(),
+        "任务列表没有本地消费者：不留原始数据"
+    );
     let log = fake.argv_log();
     assert!(log[0].contains("task +get-my-tasks"), "{}", log[0]);
     assert!(log[1].contains("task +get-related-tasks"), "{}", log[1]);

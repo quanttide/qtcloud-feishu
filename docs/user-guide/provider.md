@@ -29,12 +29,13 @@ qtcloud-feishu-provider listening on :8080 (messages=/home/you/.local/share/qtcl
 
 ## 2. 数据从哪来
 
-两个入口，写同一个目录、同一套覆盖规则：
+数据入口（CLI 暂不连本服务，两边各存各的、结构同构）：
 
-1. **拉取**：`qtcloud-feishu` CLI 跑 im 拉取（`lark-cli` → `raw/` 原样页 → `messages/` 对象）；
-2. **上传**：`POST /messages`，补录别的来源拿到的消息。
+1. **上传**：`POST /messages`，手工或由别的系统把消息补录进来——目前唯一的入口；
+2. **CLI 本地缓存**：`qtcloud-feishu import` 把 lark-cli 的原始输出**加工**进 CLI 本地的 `messages/`
+   （结构与本服务一字不差）；两边接上后可互通，连接后置。
 
-新装好、还没拉过数据时，`GET /messages` 返回空列表，不是错误。
+新装好、还没导过数据时，`GET /messages` 返回空列表，不是错误。
 
 ## 3. 三个接口
 
@@ -127,5 +128,5 @@ curl "localhost:8080/messages?after=2026-11-02+20:27&limit=100"
 ## 6. 边界
 
 - 本服务**不做认证**，默认只监听本机/内网；对外暴露前要另加认证（见 dev-guide 待定项）；
-- 数据新不新取决于最后一次拉取或上传，服务本身不主动取数；
-- 只有 `GET` 与 `POST /messages`，没有删除接口——镜像的删除走 CLI 对账（墓碑），不从 HTTP 这边删。
+- 数据新不新取决于最后一次上传，服务本身不主动取数；
+- 只有 `GET` 与 `POST /messages`，没有删除接口——要清数据直接删本地目录（缓存可重建），不从 HTTP 这边删。

@@ -51,6 +51,8 @@ echo "$@" >> "{log}"
 case "$*" in
   *"fail-send"*) : ;;
   *"+triage"*) cat "{f}/triage.json" ;;
+  *"+messages-search"*) cat "{f}/messages-search.json" ;;
+  *"chat-messages-list"*) cat "{f}/chat-messages.json" ;;
   *"+messages"*) cat "{f}/messages.json" ;;
   *"chat-members-list"*) cat "{f}/members.json" ;;
   *"chats link"*) case "$*" in *permanently*) cat "{f}/chat-link-permanent.json" ;; *) cat "{f}/chat-link.json" ;; esac ;;
@@ -180,6 +182,21 @@ fn write_fixtures(dir: &std::path::Path) {
     fs::write(
         dir.join("members.json"),
         r#"{"ok":true,"data":{"users":[{"member_id":"herui@example.com","member_id_type":"email","name":"herui"}],"bots":[],"truncations":[]}}"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("messages-search.json"),
+        r#"{"ok":true,"identity":"user","data":{"has_more":false,"messages":[
+            {"message_id":"om_search_1","chat_id":"oc_group","chat_name":"量潮科技","content":"招聘公告发了吗","create_time":"2026-11-02 20:27","msg_type":"text","sender":{"id":"ou_1","id_type":"open_id","name":"张果","sender_type":"user"},"mentions":[],"deleted":false},
+            {"message_id":"om_search_2","chat_id":"oc_group","chat_name":"量潮科技","content":"发了","create_time":"2026-11-02 20:31","msg_type":"text","sender":{"id":"ou_2","name":"李四","sender_type":"user"},"deleted":false}
+        ],"page_token":"","total":2}}"#,
+    )
+    .unwrap();
+    fs::write(
+        dir.join("chat-messages.json"),
+        r#"{"ok":true,"data":{"has_more":false,"messages":[
+            {"message_id":"om_hist_1","chat_id":"oc_group","chat_name":"量潮科技","content":"上周的讨论","create_time":"2026-10-28 09:15","msg_type":"text","sender":{"id":"ou_2","name":"李四","sender_type":"user"},"deleted":false}
+        ],"page_token":"","total":1}}"#,
     )
     .unwrap();
     fs::write(
