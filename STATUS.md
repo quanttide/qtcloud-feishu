@@ -2,17 +2,34 @@
 
 仓库当前快照，供 Agent 与协作者快速了解现状。快照有时效，以最新提交为准。
 
-> 快照日期：2026-10-29
+> 快照日期：2026-11-05
 > 最新 commit：b1eb417
 
 ## 仓库形态
 
-飞书适配的可部署应用，挂在适配仓 `quanttide-feishu/apps/` 下。仓库只有一个 crate：
+飞书适配的可部署应用，挂在适配仓 `quanttide-feishu/apps/` 下。一个 Rust crate、一个 Go provider、一个 Flutter 应用：
 
 | 路径 | 说明 |
 |------|------|
 | `src/cli/` | 命令行工具（Rust，crate `qtcloud-feishu-cli`，命令 `qtcloud-feishu`） |
+| `src/provider/` | provider（Go，module `qtcloud-feishu-provider`）：消息镜像的 HTTP 读写层 |
 | `src/studio/` | 工作台（Flutter，web 静态产物） |
+
+## provider 进度
+
+骨架与文档已落地（2026-11-05，结构对齐 qtclass provider，零第三方依赖）：
+
+| 路径 | 职责 |
+|------|------|
+| `cmd/server/main.go` | 启动与路由：`GET /messages`、`GET /messages/{message_id}`、`POST /messages`、`GET /healthz` |
+| `internal/store/` | 落盘读写：`messages/<message_id>.json` 一消息一文件 + `index.json` 摘要表，按 `message_id` 覆盖 |
+| `internal/handler/` | HTTP：过滤参数、状态码、统一 `{"error":…}` 形态 |
+| `internal/config/` | 环境变量（`LISTEN_ADDR` / `MIRROR_DIR` / `XDG_DATA_HOME`），规则同 `src/cli/src/paths.rs` |
+
+- 定位：读写 CLI 拉取器落盘的同一个 `messages/` 目录，不调 lark-cli、无独立存储；拉取归 CLI，服务归 provider
+- 文档三件套按 qtclass 惯例：`docs/user-guide/provider.md`、`docs/dev-guide/provider.md`、`docs/api-references/provider.md`
+- 已知边界：无认证（只监听本机/内网）、`create_time` 分钟精度翻页有重复/漏、按发送人只匹配名字——取舍见 dev-guide
+- 验证：`gofmt -l .` / `go vet ./...` / `go test ./...`（16 项）
 
 ## Studio 进度
 

@@ -4,6 +4,7 @@
 
 ### Added
 
+- 新增 `src/provider`（Go）：本地消息镜像的 HTTP 读写层——`GET /messages` 摘要列表、`GET /messages/{message_id}` 单条、`POST /messages` 按 `message_id` 覆盖上传、`GET /healthz`；与 CLI 共用同一个 `messages/` 落盘目录，不调 lark-cli、无独立存储；三份文档按 qtclass 惯例落位 `docs/{user-guide,dev-guide,api-references}/provider.md`，详见 `src/provider/CHANGELOG.md`
 - 新增草稿确认闭环（CLI ROADMAP 阶段二）：`flow::Entry` 加 `artifacts` 产物表与 `confirmed` 确认日期（旧 state 文件兼容）；迁移检查加 `已确认`；确认入口唯一 `flow::confirm`，重复确认报错；测试流程跑通「起草→停格→确认→发草稿」
 - CLI 迁入邮件发送通道（qtcloud-connect 迁入方案第 5 步的库能力）：新增 `mail_draft_create` / `mail_draft_send` 两个动作，`mail_send` 与起草均支持 `body_file`；动作共十六个
 - `Backend` 加操作日志：写动作成功后往 `<state>/qtcloud-feishu/ops.jsonl` 追加一条（只记元数据，正文类参数排除；写失败报错并给出待补记条目，失败动作不写日志）
