@@ -8,7 +8,7 @@ provider "alicloud" {
 # 远程状态：OSS（本机与 CI 共用，CI 必须持久化状态）。初始化时通过 -backend-config 指定：
 #   terraform init \
 #     -backend-config="bucket=quanttide-terraform-state" \
-#     -backend-config="key=qtcloud-feishu/provider.tfstate" \
+#     -backend-config="key=qtcloud-feishu/terraform.tfstate" \
 #     -backend-config="region=cn-hangzhou"
 terraform {
   backend "oss" {}

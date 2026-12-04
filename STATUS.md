@@ -14,7 +14,7 @@
 | `src/cli/` | 命令行工具（Rust，crate `qtcloud-feishu-cli`，命令 `qtcloud-feishu`） |
 | `src/provider/` | provider（Go，module `qtcloud-feishu-provider`）：消息镜像的 HTTP 读写层，存储后端本地 `messages/` 或 OSS 桶 |
 | `src/studio/` | 工作台（Flutter，web 静态产物） |
-| `manifests/terraform/` | 阿里云 IaC：provider 消息镜像桶 `qtcloud-feishu-provider`（私有，状态在 `quanttide-terraform-state/qtcloud-feishu/provider.tfstate`） |
+| `manifests/terraform/` | 阿里云 IaC：provider 消息镜像桶 `qtcloud-feishu-provider`（私有，状态在 `quanttide-terraform-state/qtcloud-feishu/terraform.tfstate`，key 惯例 `<app>/terraform.tfstate`） |
 
 ## provider 进度
 

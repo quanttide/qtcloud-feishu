@@ -6,7 +6,7 @@
 
 - 分配 provider 对象存储桶 `qtcloud-feishu-provider`（2026-12-04，按惯例：杭州、Standard、私有，标签
   `App` / `Environment=prod`，对齐 `qtcloud-course-provider` 一系）；`apps/qtcloud-feishu/manifests/terraform/`
-  按 course 惯例声明该桶，远程状态进 `quanttide-terraform-state/qtcloud-feishu/provider.tfstate`，
+  按 course 惯例声明该桶，远程状态进 `quanttide-terraform-state/qtcloud-feishu/terraform.tfstate`（key 惯例 `<app>/terraform.tfstate`，与 auth/course 一系一致），
   import 已有桶后 plan 零差异
 - provider 存储后端可选 OSS（2026-12-04，对齐 qtcloud-course provider 惯例）：`Backend` 接口
   （本地文件缺省 / OSS），`QTCLOUD_FEISHU_STORE=oss` 切换、`QTCLOUD_OSS_*` 连接；
