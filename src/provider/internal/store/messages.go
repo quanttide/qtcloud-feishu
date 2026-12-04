@@ -1,18 +1,17 @@
-// Package store 消息镜像的落盘读写：`messages/<message_id>.json` 一个消息一个文件，
-// `messages/index.json` 一张摘要表。
+// Package store 消息镜像的落盘读写：`<message_id>.json` 一个消息一个对象，
+// `index.json` 一张摘要表；介质由 [Backend] 决定（缺省本地 messages/ 目录，生产可换 OSS）。
 //
 // 两条规矩：
 //
-//  1. 文件是事实源，索引是派生数据——索引坏了可以按文件重建，反过来不行；
+//  1. 对象是事实源，索引是派生数据——索引坏了可以按对象重建，反过来不行；
 //  2. 写入按 `message_id` 覆盖，重复上传不产生副本；字段原样保存，本层不改名不转格式。
 package store
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -58,18 +57,24 @@ type ItemError struct {
 	Error string `json:"error"`
 }
 
-// Store 一个 messages/ 目录的读写。进程内互斥；跨进程并发写的边界见 dev-guide。
+// Store 一个消息镜像的读写，落盘走 [Backend]：缺省本地文件，生产（QTCLOUD_FEISHU_STORE=oss）换 OSS。
+// 进程内互斥；跨进程并发写的边界见 dev-guide。
 type Store struct {
-	Dir string
-	mu  sync.Mutex
+	backend Backend
+	mu      sync.Mutex
 }
 
-// New 建一个目录的存取器；目录在第一次写入时创建。
-func New(dir string) *Store { return &Store{Dir: dir} }
+// New 建一个本地文件后端的存取器；目录在第一次写入时创建。
+func New(dir string) *Store { return NewWithBackend(NewFileBackend(dir)) }
 
-func (s *Store) indexPath() string { return filepath.Join(s.Dir, "index.json") }
+// NewWithBackend 用指定后端建存取器（OSS 生产后端与测试用）。
+func NewWithBackend(backend Backend) *Store { return &Store{backend: backend} }
 
-func (s *Store) messagePath(id string) string { return filepath.Join(s.Dir, id+".json") }
+// indexKey 摘要表的对象 key。
+const indexKey = "index.json"
+
+// messageKey 单条消息的对象 key（与本地文件名一一对应）。
+func messageKey(id string) string { return id + ".json" }
 
 // List 按过滤条件取摘要，create_time 升序（同分按 message_id），再截到 limit。
 func (s *Store) List(f Filter) ([]Summary, error) {
@@ -113,9 +118,9 @@ func (s *Store) Get(id string) ([]byte, error) {
 	if !validID(id) {
 		return nil, ErrInvalidID
 	}
-	data, err := os.ReadFile(s.messagePath(id))
+	data, err := s.backend.Get(context.Background(), messageKey(id))
 	if err != nil {
-		if os.IsNotExist(err) {
+		if errors.Is(err, ErrNotFound) {
 			return nil, ErrNotFound
 		}
 		return nil, fmt.Errorf("读消息失败：%w", err)
@@ -161,8 +166,8 @@ func (s *Store) PutAll(items []json.RawMessage, source string) (int, int, []Item
 			reject(i, fmt.Sprintf("序列化失败：%v", err))
 			continue
 		}
-		if err := writeFile(s.messagePath(id), append(data, '\n')); err != nil {
-			reject(i, fmt.Sprintf("写文件失败：%v", err))
+		if err := s.backend.Put(context.Background(), messageKey(id), append(data, '\n')); err != nil {
+			reject(i, fmt.Sprintf("写对象失败：%v", err))
 			continue
 		}
 		upsert(&list, summarize(obj))
@@ -170,7 +175,7 @@ func (s *Store) PutAll(items []json.RawMessage, source string) (int, int, []Item
 	}
 	if written > 0 {
 		if err := s.saveIndex(list); err != nil {
-			return written, skipped, rejected, fmt.Errorf("文件已写入，但 index.json 写入失败（重传同一批可补齐）：%w", err)
+			return written, skipped, rejected, fmt.Errorf("对象已写入，但 index.json 写入失败（重传同一批可补齐）：%w", err)
 		}
 	}
 	if rejected == nil {
@@ -179,11 +184,11 @@ func (s *Store) PutAll(items []json.RawMessage, source string) (int, int, []Item
 	return written, skipped, rejected, nil
 }
 
-// loadIndex 读摘要表；目录还没建过返回空表。
+// loadIndex 读摘要表；对象还没建过返回空表。
 func (s *Store) loadIndex() ([]Summary, error) {
-	data, err := os.ReadFile(s.indexPath())
+	data, err := s.backend.Get(context.Background(), indexKey)
 	if err != nil {
-		if os.IsNotExist(err) {
+		if errors.Is(err, ErrNotFound) {
 			return []Summary{}, nil
 		}
 		return nil, fmt.Errorf("读 index.json 失败：%w", err)
@@ -199,14 +204,14 @@ func (s *Store) loadIndex() ([]Summary, error) {
 	return list, nil
 }
 
-// saveIndex 排序后原子写回（临时文件 + rename）。
+// saveIndex 排序后写回（覆盖语义；原子性由后端保证：文件后端 rename、OSS 覆盖写）。
 func (s *Store) saveIndex(list []Summary) error {
 	sortSummaries(list)
 	data, err := json.MarshalIndent(list, "", "  ")
 	if err != nil {
 		return err
 	}
-	return writeFile(s.indexPath(), append(data, '\n'))
+	return s.backend.Put(context.Background(), indexKey, append(data, '\n'))
 }
 
 func sortSummaries(list []Summary) {
@@ -261,16 +266,4 @@ func validID(id string) bool {
 	return id != "" && id != "." && id != ".." && !strings.ContainsAny(id, `/\`) && !strings.ContainsRune(id, 0)
 }
 
-// writeFile 建父目录、写临时文件再 rename——读者要么看到旧文件要么看到新文件。
-func writeFile(path string, data []byte) error {
-	if dir := filepath.Dir(path); dir != "" {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return err
-		}
-	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
-}
+// writeFile（文件后端用）见 backend.go。

@@ -18,7 +18,8 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// 把 lark-cli 的原始输出加工进本地 messages/ 缓存（不调 lark-cli、不连 provider）
+    /// 把 lark-cli 的原始输出加工进本地 messages/ 缓存；设 QTCLOUD_PROVIDER_URL 时同批推给 provider
+    /// （不调 lark-cli；推送失败报错，存下来以 provider 收到为准）
     Import {
         /// 来源：`-`＝标准输入（缺省）、JSON 文件、或装着若干 JSON 的目录
         #[arg(long, default_value = "-")]
@@ -53,6 +54,9 @@ fn main() -> ExitCode {
                 "加工完成：收到 {} 条，写入 messages/ {} 条，跳过 {} 条",
                 report.received, report.written, report.skipped
             );
+            if report.pushed > 0 {
+                println!("推送 provider {} 条（QTCLOUD_PROVIDER_URL）", report.pushed);
+            }
             if report.skipped > 0 {
                 ExitCode::FAILURE
             } else {

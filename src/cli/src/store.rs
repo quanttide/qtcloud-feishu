@@ -178,7 +178,9 @@ impl RawStore {
 pub struct MessageSummary {
     pub message_id: String,
     pub chat_id: String,
-    #[serde(skip_serializing_if = "String::is_empty")]
+    // 真实的 `chat-messages-list` 消息不带 chat_name：写时空值被省略，读回必须有默认值
+    //（否则自己写的索引自己读不通——2026-12-04 真群拉取踩过）
+    #[serde(skip_serializing_if = "String::is_empty", default)]
     pub chat_name: String,
     pub sender: String,
     pub create_time: String,

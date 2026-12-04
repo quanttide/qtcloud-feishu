@@ -142,3 +142,28 @@ fn 游标另存并带时间戳() {
     assert!(text.contains("2026-10-02"), "{text}");
     assert!(text.contains("updated_at"), "{text}");
 }
+
+#[test]
+fn 不带chat_name的索引写后能读回() {
+    // 真实 chat-messages-list 的消息没有 chat_name 字段：写入时空值被省略，
+    // 第二次保存要读回第一的索引——读侧必须有默认值，否则自己写的索引自己读不通。
+    let store = RawStore::new(fake_lark_cli::tmp_dir("store_no_chat_name"));
+    let bare = json!({
+        "message_id": "om_bare",
+        "chat_id": "oc_group",
+        "content": "没有 chat_name 的真实形状",
+        "create_time": "2026-12-04 14:28",
+        "msg_type": "text",
+        "sender": { "id": "ou_x", "name": "张果" }
+    });
+    assert_eq!(store.save_messages(&[bare], "import").unwrap(), 1);
+    // 第二次保存会先读回上次的索引
+    let next = json!({
+        "message_id": "om_bare_2",
+        "chat_id": "oc_group",
+        "create_time": "2026-12-04 14:29",
+        "msg_type": "text",
+        "sender": { "id": "ou_x", "name": "张果" }
+    });
+    assert_eq!(store.save_messages(&[next], "import").unwrap(), 1);
+}

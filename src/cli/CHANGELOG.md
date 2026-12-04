@@ -5,7 +5,11 @@
 ### Added
 
 - CLI 新增 `import` 子命令（命令面第一个）：入参是 lark-cli 原始输出（信封页 / 消息数组 / 单条，
-  文件、目录或标准输入），加工后落本地 `messages/`；不调 lark-cli、暂不连 provider
+  文件、目录或标准输入），加工后落本地 `messages/`；不调 lark-cli
+- `import` 推 provider（2026-12-04）：设 `QTCLOUD_PROVIDER_URL` 时，加工完本地缓存后同批
+  `POST /messages` 推送（按 `message_id` 覆盖，500 条/批，只推带主键的条目）；连不上、非 2xx、
+  逐条拒收都报错不装成功，`Report` 加 `pushed`、命令输出打印推送条数；`ureq` 开 `json` feature；
+  测试 +3（假 provider：只推带主键、报错不装成功、无目标不算错）
 - **破坏性更新：禁止存任何 lark-cli 原始格式数据**——`Backend::call` 不再写 `raw/` 原样页，
   解信封、按主键实体化、补 `_sync` 后才落盘：消息进 `messages/<message_id>.json` + `index.json`
   （与 provider 同构）、草稿进 `drafts/<draft_id>.json`、附件进 `attachments/`；
@@ -90,6 +94,11 @@
   与能力层；跨语言对照改为「同一份配置，实验室（Python）与本 CLI（Rust）跑同一批夹具」
 - `chrono` / `serde` / `serde_json` / `serde_yaml` 由开发依赖转为运行依赖（CLI 现在自己读配置）；
   新增 `ureq`（按 lark-cli 给的 download_url 取附件字节）
+
+### Fixed
+
+- 消息索引写读不对称（2026-12-04 真群拉取踩到）：真实 `chat-messages-list` 消息不带 `chat_name`，
+  摘要写盘省略空值、读回却要求该字段——自己写的索引自己读不通；读侧补 `serde(default)` + 回归测试
 
 ## [0.0.1] - 2026-10-11
 

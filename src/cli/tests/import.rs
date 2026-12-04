@@ -191,3 +191,81 @@ fn 子命令从标准输入导入且空输入不算错() {
         "标准输入的数据也落缓存"
     );
 }
+
+/// 起一个一次性假 provider：收一个 POST，回固定状态与响应体，把请求体交回断言。
+fn fake_provider(status: &str, body: &str) -> (String, std::sync::mpsc::Receiver<String>) {
+    use std::io::{Read, Write};
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    let status = status.to_string();
+    let body = body.to_string();
+    std::thread::spawn(move || {
+        let Ok((mut stream, _)) = listener.accept() else {
+            return;
+        };
+        let mut buf = Vec::new();
+        let mut chunk = [0u8; 8192];
+        // 读到「头结束 + Content-Length 字节的体」为止
+        let (body_start, content_len) = loop {
+            match stream.read(&mut chunk) {
+                Ok(0) => return,
+                Ok(n) => buf.extend_from_slice(&chunk[..n]),
+                Err(_) => return,
+            }
+            let Some(header_end) = buf.windows(4).position(|w| w == b"\r\n\r\n") else {
+                continue;
+            };
+            let headers = String::from_utf8_lossy(&buf[..header_end]).to_ascii_lowercase();
+            let len = headers
+                .lines()
+                .find_map(|line| line.strip_prefix("content-length:"))
+                .and_then(|value| value.trim().parse::<usize>().ok())
+                .unwrap_or(0);
+            if buf.len() >= header_end + 4 + len {
+                break (header_end + 4, len);
+            }
+        };
+        tx.send(String::from_utf8_lossy(&buf[body_start..body_start + content_len]).to_string())
+            .ok();
+        let response = format!(
+            "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        );
+        let _ = stream.write_all(response.as_bytes());
+    });
+    (format!("http://{addr}"), rx)
+}
+
+#[test]
+fn 推送provider只推带主键的() {
+    let (url, rx) = fake_provider("200 OK", r#"{"written":2,"skipped":0,"errors":[]}"#);
+    let pushed = import::push_to_provider(
+        &url,
+        &[
+            message("om_p1"),
+            message("om_p2"),
+            json!({"content": "没有 id"}),
+        ],
+    )
+    .unwrap();
+    assert_eq!(pushed, 2, "回执几条就是推了几条");
+    let body = rx.recv().unwrap();
+    assert!(body.contains("om_p1") && body.contains("om_p2"), "{body}");
+    assert!(!body.contains("没有 id"), "无主键的不推：{body}");
+}
+
+#[test]
+fn provider报错时不装成功() {
+    let (url, _rx) = fake_provider("500 Internal Server Error", r#"{"error":"落盘失败"}"#);
+    let err = import::push_to_provider(&url, &[message("om_x")]).unwrap_err();
+    assert!(err.contains("500"), "{err}");
+}
+
+#[test]
+fn 没有可推的不算错() {
+    // 空目标在发请求前就返回，打不通的地址也无所谓
+    let pushed =
+        import::push_to_provider("http://127.0.0.1:1", &[json!({"content": "无 id"})]).unwrap();
+    assert_eq!(pushed, 0);
+}

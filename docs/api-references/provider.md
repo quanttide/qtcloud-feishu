@@ -1,6 +1,6 @@
 # Provider API 参考
 
-qtcloud-feishu provider 的 HTTP 接口清单。本服务把本地飞书消息镜像（`messages/` 目录）通过 HTTP 读写出来：数据经 `POST /messages` 上传（手工或别的系统补录）。CLI 本地另有一份结构相同的缓存（`qtcloud-feishu import` 加工写入），暂与本服务不相连。本服务不调 `lark-cli`、不调飞书 API，无独立存储。
+qtcloud-feishu provider 的 HTTP 接口清单。本服务把飞书消息镜像通过 HTTP 读写出来：存储后端二选一——本地 `messages/` 目录（缺省）或 OSS 桶（`QTCLOUD_FEISHU_STORE=oss`）；数据经 `POST /messages` 上传（CLI 设 `QTCLOUD_PROVIDER_URL` 后由 `import` 同批推送，或手工补录）。本服务不调 `lark-cli`、不调飞书 API，无独立存储。
 
 实现位于 `src/provider`，路由组装见 `cmd/server/main.go`；设计决策见 [dev-guide/provider.md](../dev-guide/provider.md)；使用说明见 [user-guide/provider.md](../user-guide/provider.md)。
 

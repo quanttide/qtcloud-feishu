@@ -1,0 +1,4 @@
+# 复制为 terraform.tfvars 并填写实际值
+region      = "cn-hangzhou"
+environment = "prod"
+# oss_bucket_name = "qtcloud-feishu-provider"  # 缺省即此值；OSS 桶名全局唯一，改动需先建桶

@@ -36,13 +36,14 @@ func put(t *testing.T, st *Store, items ...json.RawMessage) (int, int, []ItemErr
 }
 
 func TestPutAllWritesFileAndIndex(t *testing.T) {
-	st := New(filepath.Join(t.TempDir(), "messages"))
+	dir := filepath.Join(t.TempDir(), "messages")
+	st := New(dir)
 	written, skipped, rejected := put(t, st, item("om_1", "oc_a", "张果", "2026-11-02 20:27"))
 
 	if written != 1 || skipped != 0 || len(rejected) != 0 {
 		t.Fatalf("written=%d skipped=%d rejected=%v", written, skipped, rejected)
 	}
-	data, err := os.ReadFile(filepath.Join(st.Dir, "om_1.json"))
+	data, err := os.ReadFile(filepath.Join(dir, "om_1.json"))
 	if err != nil {
 		t.Fatalf("单条文件没写出来：%v", err)
 	}
@@ -68,7 +69,8 @@ func TestPutAllWritesFileAndIndex(t *testing.T) {
 }
 
 func TestPutAllUpsertIsIdempotent(t *testing.T) {
-	st := New(t.TempDir())
+	dir := t.TempDir()
+	st := New(dir)
 	put(t, st, item("om_1", "oc_a", "张果", "2026-11-02 20:27"))
 	put(t, st, item("om_1", "oc_a", "张果", "2026-11-02 20:27"))
 
@@ -76,7 +78,7 @@ func TestPutAllUpsertIsIdempotent(t *testing.T) {
 	if err != nil || len(list) != 1 {
 		t.Fatalf("同 id 重复上传后索引应只有一行：len=%d err=%v", len(list), err)
 	}
-	files, err := os.ReadDir(st.Dir)
+	files, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)
 	}

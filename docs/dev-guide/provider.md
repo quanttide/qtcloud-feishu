@@ -1,28 +1,33 @@
 # qtcloud-feishu provider 设计
 
-职责一句话：**本地飞书消息镜像的 HTTP 读写层**。不调 `lark-cli`、不调飞书 API、不建第二套存储——读写本地 `messages/` 目录（CLI 也有一个结构相同的本地缓存，两边暂不相连）。
+职责一句话：**飞书消息镜像的 HTTP 读写层**。不调 `lark-cli`、不调飞书 API、不建第二套存储——存储后端二选一：本地 `messages/` 目录（缺省）或 OSS 桶 `qtcloud-feishu-provider`（`QTCLOUD_FEISHU_STORE=oss`，对齐 qtcloud-course provider 惯例）；CLI 设 `QTCLOUD_PROVIDER_URL` 后经 `POST /messages` 推送，两边已接通（2026-12-04）。
 
-结构对齐 qtclass provider（`cmd/server` + `internal/*`，Go 标准库 `net/http` 方法路由，零第三方依赖）。
+结构对齐 qtclass provider（`cmd/server` + `internal/*`，Go 标准库 `net/http` 方法路由）；OSS 后端用官方 `aliyun-oss-go-sdk`（对齐 qtcloud-course provider），除它之外零第三方依赖。
 
 ## 1. 分工边界
 
 ```text
 qtcloud-feishu CLI（Rust）        qtcloud-feishu provider（Go）
-  lark-cli 原始输出 → 加工           读 messages/ → HTTP
-          → messages/ 缓存   结构同构   POST /messages → messages/ 对象
-                （暂不相连，连接后置）
+  lark-cli 原始输出 → 加工           读存储 → HTTP
+          → messages/ 缓存   结构同构   POST /messages → 消息对象
+          └─ QTCLOUD_PROVIDER_URL 推送（已接通，2026-12-04）
+             存储后端：本地 messages/ 或 OSS 桶（QTCLOUD_FEISHU_STORE）
 ```
 
 - **取数与加工归 CLI**：调 `lark-cli`、翻页、游标、解信封落 `messages/` 都是 `store.rs` 的事；
-  **原始响应禁止落盘**，provider 不碰 CLI 的目录，也不发起拉取；
+  **原始响应禁止落盘**，provider 不发起拉取；
 - **服务归 provider**：过滤、翻页、上传是 HTTP 的事，CLI 不提供 HTTP；
-- 两边**结构同构**（同一套 `messages/<message_id>.json` + `index.json` 规则）；当前不相连——
-  CLI 不连 provider，连接后置。
+- 两边**结构同构**（同一套 `messages/<message_id>.json` + `index.json` 规则）；CLI 设了
+  `QTCLOUD_PROVIDER_URL` 时 `import` 同批推送（失败报错，存下来以 provider 收到为准）。
 
 ## 2. 存储格式
 
+存储后端（`QTCLOUD_FEISHU_STORE`）：`file`（缺省）读写本地 `messages/` 目录；`oss` 读写
+`QTCLOUD_OSS_BUCKET` 桶，对象 key 与本地文件路径一一对应（`<message_id>.json` + `index.json`，
+桶内平铺，对齐 qtcloud-course provider）。两种后端同一套 `Backend` 接口（`internal/store/backend.go`）。
+
 ```text
-messages/
+messages/（或桶内同名对象）
   om_x100b61bc570f50a8ce1313849700ddc.json   # 一个消息一个文件，文件名 = message_id
   index.json                                  # 摘要表，按 create_time 升序
 ```
@@ -89,19 +94,25 @@ messages/
 
 ```text
 src/provider/
-├── cmd/server/main.go            # 启动 + 路由（GET /messages、GET /messages/{id}、POST /messages、GET /healthz）
-├── internal/config/config.go     # 环境变量：LISTEN_ADDR、MIRROR_DIR、XDG_DATA_HOME
-├── internal/store/messages.go    # 落盘读写：单条文件、index.json、过滤排序、upsert
+├── cmd/server/main.go            # 启动 + 路由（GET /messages、GET /messages/{id}、POST /messages、GET /healthz）；按 QTCLOUD_FEISHU_STORE 选后端
+├── internal/config/config.go     # 环境变量：LISTEN_ADDR、MIRROR_DIR、XDG_DATA_HOME、QTCLOUD_FEISHU_STORE、QTCLOUD_OSS_*
+├── internal/store/backend.go     # Backend 接口 + 本地文件后端（key 即路径，写临时文件 rename）
+├── internal/store/oss.go         # OSS 后端（官方 SDK，404 → ErrNotFound，QTCLOUD_OSS_* 注入）
+├── internal/store/messages.go    # 消息层：单条对象、index.json、过滤排序、upsert（介质无关）
 └── internal/handler/messages.go  # HTTP：参数校验、状态码、统一 {"error":…} 形态
 ```
 
 - 路由登记即契约：加接口只改 `main.go` 的 `buildRouter` 与 handler；
-- `store` 不 import `net/http`，handler 不碰路径拼接——目录规则只有 `config` 与 `store` 知道；
-- 测试在各包 `_test.go`：store 测落盘与索引、handler 测状态码与计数、main 测路由表。
+- `store` 不 import `net/http`，handler 不碰路径拼接——目录与对象 key 规则只有 `config` 与 `store` 知道；
+- 测试在各包 `_test.go`：store 测落盘与索引（含 OSS 后端走 mock OSS 服务）、handler 测状态码与计数、main 测路由表。
 
 ## 6. 配置规则
 
 与 CLI `paths.rs` 同一套：变量没设或为空用缺省；给了相对路径当没设（规范要求绝对路径）；`HOME` 也没有就启动即报错，不猜。区别只在多一个 `MIRROR_DIR` 直接指定镜像根（部署环境没有 HOME 时用）。
+
+存储后端选择：`QTCLOUD_FEISHU_STORE=oss` 时改读 `QTCLOUD_OSS_ENDPOINT` / `QTCLOUD_OSS_BUCKET` /
+`QTCLOUD_OSS_ACCESS_KEY_ID` / `QTCLOUD_OSS_ACCESS_KEY_SECRET`（四个变量与 qtcloud-course、qtcloud-crowd
+共用同一套名字）；缺省 `file` 走本地目录，`MIRROR_DIR` 规则照旧。
 
 ## 7. 待定
 

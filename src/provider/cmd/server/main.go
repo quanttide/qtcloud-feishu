@@ -16,16 +16,35 @@ func main() {
 		log.Fatalf("配置错误：%v", err)
 	}
 	mux := buildRouter(cfg)
-	log.Printf("qtcloud-feishu-provider listening on %s (messages=%s)", cfg.Addr, cfg.Dir)
+	storage := cfg.Dir
+	if cfg.Store == "oss" {
+		storage = "oss://" + cfg.OSSBucket
+	}
+	log.Printf("qtcloud-feishu-provider listening on %s (store=%s, messages=%s)", cfg.Addr, cfg.Store, storage)
 	if err := http.ListenAndServe(cfg.Addr, mux); err != nil {
 		log.Fatalf("server error: %v", err)
 	}
 }
 
-// buildRouter 组装路由。本服务不调 lark-cli、不调飞书 API：读写本地 messages/ 目录，
-// 数据由 CLI 拉取器或 POST /messages 上传进来。
+// buildRouter 组装路由。本服务不调 lark-cli、不调飞书 API：存储后端由 QTCLOUD_FEISHU_STORE
+// 决定（缺省本地 messages/ 目录，oss 时读写 QTCLOUD_OSS_BUCKET 桶），数据由 CLI 或 POST /messages 上传进来。
 func buildRouter(cfg *config.Config) *http.ServeMux {
-	messages := handler.New(store.New(cfg.Dir))
+	var messages *handler.Messages
+	switch cfg.Store {
+	case "oss":
+		backend, err := store.NewOSS(store.OSSConfig{
+			Endpoint:        cfg.OSSEndpoint,
+			Bucket:          cfg.OSSBucket,
+			AccessKeyID:     cfg.OSSAccessKeyID,
+			AccessKeySecret: cfg.OSSAccessKeySecret,
+		})
+		if err != nil {
+			log.Fatalf("OSS 后端初始化失败：%v", err)
+		}
+		messages = handler.New(store.NewWithBackend(backend))
+	default: // file（缺省，本地开发与测试）
+		messages = handler.New(store.New(cfg.Dir))
+	}
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("GET /messages", messages.List)

@@ -20,7 +20,8 @@ cat lark-output.json | qtcloud-feishu import    # 也认标准输入（缺省）
 
 `import` 是现在唯一的子命令：入参可以是 lark-cli 的任何原始输出（信封页、消息数组、单条消息），
 **加工后**才落本地 `messages/` 缓存——解信封、按 `message_id` 实体化、补 `_sync` 来路、进摘要表；
-原始响应一律不落盘。它不调 `lark-cli`，也暂不连 provider（连接后置，本地先存云端同构的结构）。
+原始响应一律不落盘。它不调 `lark-cli`；设了 `QTCLOUD_PROVIDER_URL` 时同批推给 provider
+（`POST /messages`，按 `message_id` 覆盖，推送失败报错不装成功）。
 
 库目标（`src/lib.rs`）里三样已经跑通并有测试：
 基础单元（`resources/`，六资源十六个动作）、串联器（`engine.rs`，读定义把定义展开成一串活动）、

@@ -7,29 +7,31 @@
 
 ## 仓库形态
 
-飞书适配的可部署应用，挂在适配仓 `quanttide-feishu/apps/` 下。一个 Rust crate、一个 Go provider、一个 Flutter 应用：
+飞书适配的可部署应用，挂在适配仓 `quanttide-feishu/apps/` 下。一个 Rust crate、一个 Go provider、一个 Flutter 应用，外加一份阿里云 IaC：
 
 | 路径 | 说明 |
 |------|------|
 | `src/cli/` | 命令行工具（Rust，crate `qtcloud-feishu-cli`，命令 `qtcloud-feishu`） |
-| `src/provider/` | provider（Go，module `qtcloud-feishu-provider`）：消息镜像的 HTTP 读写层 |
+| `src/provider/` | provider（Go，module `qtcloud-feishu-provider`）：消息镜像的 HTTP 读写层，存储后端本地 `messages/` 或 OSS 桶 |
 | `src/studio/` | 工作台（Flutter，web 静态产物） |
+| `manifests/terraform/` | 阿里云 IaC：provider 消息镜像桶 `qtcloud-feishu-provider`（私有，状态在 `quanttide-terraform-state/qtcloud-feishu/provider.tfstate`） |
 
 ## provider 进度
 
-骨架与文档已落地（2026-11-05，结构对齐 qtclass provider，零第三方依赖）：
+骨架与文档已落地（2026-11-05，结构对齐 qtclass provider）；存储后端可选 OSS（2026-12-04，对齐 qtcloud-course provider 惯例，除官方 OSS SDK 外零第三方依赖）：
 
 | 路径 | 职责 |
 |------|------|
 | `cmd/server/main.go` | 启动与路由：`GET /messages`、`GET /messages/{message_id}`、`POST /messages`、`GET /healthz` |
-| `internal/store/` | 落盘读写：`messages/<message_id>.json` 一消息一文件 + `index.json` 摘要表，按 `message_id` 覆盖 |
+| `internal/store/` | `Backend` 接口两后端（本地文件 / OSS）：`messages/<message_id>.json` 一消息一对象 + `index.json` 摘要表，按 `message_id` 覆盖 |
 | `internal/handler/` | HTTP：过滤参数、状态码、统一 `{"error":…}` 形态 |
-| `internal/config/` | 环境变量（`LISTEN_ADDR` / `MIRROR_DIR` / `XDG_DATA_HOME`），规则同 `src/cli/src/paths.rs` |
+| `internal/config/` | 环境变量（`LISTEN_ADDR` / `MIRROR_DIR` / `XDG_DATA_HOME` / `QTCLOUD_FEISHU_STORE` / `QTCLOUD_OSS_*`），XDG 规则同 `src/cli/src/paths.rs` |
 
-- 定位：读写本地 `messages/` 目录，不调 lark-cli、无独立存储；**CLI 暂不连 provider**（两边结构同构、各存各的，连接后置）；取数与加工归 CLI，服务归 provider
+- 定位：存储后端二选一——本地 `messages/`（缺省）或 OSS 桶 `qtcloud-feishu-provider`（`QTCLOUD_FEISHU_STORE=oss`）；不调 lark-cli、无独立存储；**CLI 已接通**（2026-12-04，`import` 设 `QTCLOUD_PROVIDER_URL` 同批推送）；取数与加工归 CLI，服务归 provider
+- 真群验证（2026-12-04）：7 个班级群 1633 条消息经 CLI → provider → OSS 桶（1634 对象），列表与单条回读均通
 - 文档三件套按 qtclass 惯例：`docs/user-guide/provider.md`、`docs/dev-guide/provider.md`、`docs/api-references/provider.md`
 - 已知边界：无认证（只监听本机/内网）、`create_time` 分钟精度翻页有重复/漏、按发送人只匹配名字——取舍见 dev-guide
-- 验证：`gofmt -l .` / `go vet ./...` / `go test ./...`（16 项）
+- 验证：`gofmt -l .` / `go vet ./...` / `go test ./...`（19 项）
 
 ## Studio 进度
 
@@ -42,7 +44,7 @@
 
 ## CLI 进度
 
-**命令面起步**：`main.rs` 只有 `import` 一个子命令——入参是 lark-cli 原始输出（文件 / 目录 / 标准输入），加工后落本地 `messages/` 缓存；不调 lark-cli、**暂不连 provider**。其余子命令等形状定形再接。
+**命令面起步**：`main.rs` 只有 `import` 一个子命令——入参是 lark-cli 原始输出（文件 / 目录 / 标准输入），加工后落本地 `messages/` 缓存；不调 lark-cli；**已连 provider**（2026-12-04）：设 `QTCLOUD_PROVIDER_URL` 时同批 `POST /messages` 推送，失败报错不装成功。其余子命令等形状定形再接。
 
 **原始响应禁止落盘**（2026-11-05 破坏性更新，`raw/` 页式留档废除）：lark-cli 原始结构只在内存里过一遍，解信封、按主键实体化、补 `_sync` 后才落盘——消息进 `messages/`（与 provider 同构）、草稿进 `drafts/`（Studio 改读它）、附件进 `attachments/`；没有本地消费者的动作只进内存与操作日志。
 

@@ -1,6 +1,6 @@
 # qtcloud-feishu provider 使用文档
 
-一句话：把本地飞书消息镜像（`messages/` 目录）通过 HTTP 读出来的服务。数据由 CLI 拉取器写入，或用 `POST /messages` 上传补录；本服务只读写这一个目录，不调 `lark-cli`、不调飞书 API。
+一句话：把飞书消息镜像通过 HTTP 读出来的服务。存储后端二选一——本地 `messages/` 目录（缺省）或 OSS 桶 `qtcloud-feishu-provider`（`QTCLOUD_FEISHU_STORE=oss`）；数据由 `qtcloud-feishu import` 设 `QTCLOUD_PROVIDER_URL` 后推送，或用 `POST /messages` 手工补录；本服务不调 `lark-cli`、不调飞书 API、无独立存储。
 
 接口清单见 [api-references/provider.md](../api-references/provider.md)，设计决策见 [dev-guide/provider.md](../dev-guide/provider.md)。
 
@@ -11,10 +11,11 @@ cd src/provider
 go run ./cmd/server
 ```
 
-默认监听 `:8080`，读 `~/.local/share/qtcloud-feishu/messages/`。启动日志会打印实际目录：
+默认监听 `:8080`，缺省读 `~/.local/share/qtcloud-feishu/messages/`；`QTCLOUD_FEISHU_STORE=oss` 时改读 OSS 桶。启动日志会打印实际后端：
 
 ```text
-qtcloud-feishu-provider listening on :8080 (messages=/home/you/.local/share/qtcloud-feishu/messages)
+qtcloud-feishu-provider listening on :8080 (store=file, messages=/home/you/.local/share/qtcloud-feishu/messages)
+qtcloud-feishu-provider listening on :8080 (store=oss, messages=oss://qtcloud-feishu-provider)
 ```
 
 环境变量：
@@ -24,16 +25,24 @@ qtcloud-feishu-provider listening on :8080 (messages=/home/you/.local/share/qtcl
 | `LISTEN_ADDR` | 监听地址 | `:8080` |
 | `MIRROR_DIR` | 镜像根（内含 `messages/`），须绝对路径 | 见下 |
 | `XDG_DATA_HOME` | 数据根，须绝对路径 | `$HOME/.local/share` |
+| `QTCLOUD_FEISHU_STORE` | 存储后端：`file`（本地）| `oss`（OSS 桶）| `file` |
+| `QTCLOUD_OSS_ENDPOINT` | OSS Endpoint，如 `oss-cn-hangzhou.aliyuncs.com` | 无（`oss` 时必填） |
+| `QTCLOUD_OSS_BUCKET` | 消息镜像桶 | 无（`oss` 时必填） |
+| `QTCLOUD_OSS_ACCESS_KEY_ID` | 访问 OSS 的 AK | 无（`oss` 时必填） |
+| `QTCLOUD_OSS_ACCESS_KEY_SECRET` | 访问 OSS 的 SK | 无（`oss` 时必填） |
+
+`QTCLOUD_OSS_*` 四个与 qtcloud-course、qtcloud-crowd provider 共用同一套名字。
 
 两个都没给时目录是 `$XDG_DATA_HOME/qtcloud-feishu/messages`（或 `$HOME/.local/share/qtcloud-feishu/messages`）。规则与 CLI 的 `paths.rs` 一致：相对路径当没设，`HOME` 也没有就启动即报错。
 
 ## 2. 数据从哪来
 
-数据入口（CLI 暂不连本服务，两边各存各的、结构同构）：
+数据入口（2026-12-04 起 CLI 已接通本服务）：
 
-1. **上传**：`POST /messages`，手工或由别的系统把消息补录进来——目前唯一的入口；
-2. **CLI 本地缓存**：`qtcloud-feishu import` 把 lark-cli 的原始输出**加工**进 CLI 本地的 `messages/`
-   （结构与本服务一字不差）；两边接上后可互通，连接后置。
+1. **CLI 推送**：`QTCLOUD_PROVIDER_URL=http://127.0.0.1:8080 qtcloud-feishu import`——
+   `import` 加工完本地缓存后同批 `POST /messages` 推上来（按 `message_id` 覆盖），
+   推送失败报错不装成功，存下来以 provider 收到为准；
+2. **上传**：`POST /messages`，手工或由别的系统把消息补录进来。
 
 新装好、还没导过数据时，`GET /messages` 返回空列表，不是错误。
 

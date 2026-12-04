@@ -1,4 +1,4 @@
-// Package config 集中化环境变量配置：监听地址与镜像目录。
+// Package config 集中化环境变量配置：监听地址、镜像目录与存储后端。
 package config
 
 import (
@@ -7,10 +7,18 @@ import (
 	"path/filepath"
 )
 
-// Config 是服务端全部配置。本服务无独立存储，读写本地 messages/ 目录。
+// Config 是服务端全部配置。存储后端二选一：本地 messages/ 目录（缺省）或 OSS 桶
+// （QTCLOUD_FEISHU_STORE=oss，连接参数 QTCLOUD_OSS_*，对齐 qtcloud-course provider 惯例）。
 type Config struct {
 	Addr string // 监听地址，默认 ":8080"
-	Dir  string // messages/ 目录（镜像根下的 messages/）
+	Dir  string // messages/ 目录（镜像根下的 messages/；Store=oss 时不使用）
+	// Store 存储后端：file（缺省，本地开发）| oss（生产）。
+	Store string
+	// OSS 配置（Store=oss 时必填，QTCLOUD_OSS_* 前缀，对齐 qtcloud-course）。
+	OSSEndpoint        string
+	OSSBucket          string
+	OSSAccessKeyID     string
+	OSSAccessKeySecret string
 }
 
 // Load 从环境变量加载配置。
@@ -24,8 +32,13 @@ func Load() (*Config, error) {
 		return nil, err
 	}
 	return &Config{
-		Addr: getEnv("LISTEN_ADDR", ":8080"),
-		Dir:  dir,
+		Addr:               getEnv("LISTEN_ADDR", ":8080"),
+		Dir:                dir,
+		Store:              getEnv("QTCLOUD_FEISHU_STORE", "file"),
+		OSSEndpoint:        os.Getenv("QTCLOUD_OSS_ENDPOINT"),
+		OSSBucket:          os.Getenv("QTCLOUD_OSS_BUCKET"),
+		OSSAccessKeyID:     os.Getenv("QTCLOUD_OSS_ACCESS_KEY_ID"),
+		OSSAccessKeySecret: os.Getenv("QTCLOUD_OSS_ACCESS_KEY_SECRET"),
 	}, nil
 }
 
