@@ -20,6 +20,8 @@
 
 需要更多上下文时读 `messages/<message_id>.json`：单条缓存里有 mentions、reactions 等行字段拍平时丢掉的字段，领域侧按 message_id 回查。
 
+课程云、学习云的班级群加工同样从这份缓存取输入；读法与加工归领域侧，适配层只保证缓存在、行字段齐。
+
 ### 领域侧改动
 
 qtrecurit 与 qtclass 的示例迁出本仓，建议落到各自领域仓的 `examples/` 或工具目录，依赖 `qtcloud-feishu-cli` 作为库，用一个薄封装调用定义或 `pull`。提示词、输出路径与 YAML 序列化保持原样，测试用固定输入与假模型，不联网。

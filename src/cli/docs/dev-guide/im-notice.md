@@ -14,6 +14,8 @@
 - `contact_search_user`：`contact +search-user --as user`，按关键词找人，归入新的 contact 资源；不留盘。
 - `im_messages_send`：`im +messages-send --as user`，向群或单聊发文本或 Markdown；不留盘。
 
+`im_chat_search` 有第二重用途：它是班级群取数链的第一步（群名 → chat_id），不依赖通知的其余部分，先行单独落地；`contact_search_user` 与 `im_messages_send` 随通知其余部分走，两项落地后本篇的判据才算齐。
+
 @ 的语法是飞书 Markdown 的 `<at user_id="ou_…"></at>`，写在定义正文里，不做函数封装。id 前缀判断不再进入实现：给 id 的调用走「按 id」定义，给名称的走「按名称」定义，两条都短，比在代码里猜前缀清楚。
 
 ## 实现方案
@@ -22,7 +24,7 @@
 
 `resources/im.rs` 加两项，`resources/contact.rs` 新建一项，`resources/mod.rs` 把 contact 加进模块表。资源因此从六个变成七个。
 
-`im_chat_search` 的命令是 `["im", "+chat-search", "--as", "user"]`，参数为 `query`、`page_size`、`page_token`，必填 `query`。`contact_search_user` 的命令是 `["contact", "+search-user", "--as", "user"]`，参数为 `query`、`page_size`（上限 30），必填 `query`；这条命令没有翻页参数，命中多时靠关键词收窄。`im_messages_send` 的命令是 `["im", "+messages-send", "--as", "user"]`，参数为 `chat_id`、`user_id`、`markdown`、`text`、`idempotency_key`，必填项写 `chat_id` 与 `user_id` 的二选一。
+`im_chat_search` 的命令是 `["im", "+chat-search", "--as", "user"]`，参数为 `query`、`page_size`、`page_token`，必填 `query`。真 CLI 冒烟（2026-12-04）：这三个参数都在 `+chat-search` 的参数表里；`--as user --query "<群名>"` 返回 `data.chats` 数组，每条含 `chat_id`。`data.total` 有命中时也可能报 0，计数以 `chats` 数组为准，别拿 `total` 当判据。`contact_search_user` 的命令是 `["contact", "+search-user", "--as", "user"]`，参数为 `query`、`page_size`（上限 30），必填 `query`；这条命令没有翻页参数，命中多时靠关键词收窄。`im_messages_send` 的命令是 `["im", "+messages-send", "--as", "user"]`，参数为 `chat_id`、`user_id`、`markdown`、`text`、`idempotency_key`，必填项写 `chat_id` 与 `user_id` 的二选一。
 
 内容参数只能给一个。登记层的 `needs_any` 只能保证至少给了一个，`markdown` 与 `text` 同时给出会由 lark-cli 拒绝。命令面做互斥校验，库层保留平台的原样错误。
 
@@ -61,14 +63,16 @@
 
 ## 迁移步骤
 
-1. 给引擎加下标选择器与测试，这是唯一一处引擎改动。
-2. 新建 contact 资源，登记三个动作；改文件头的资源与动作数量表述、`resources/mod.rs` 的模块表与 `tests/resources.rs` 的数量断言。
-3. 假 lark-cli 补 `+chat-search`、`+messages-send`、`contact +search-user` 分支与夹具；分支顺序排在 `+messages` 之前。
-4. 写按名称与按 id 两条定义，端到端断言命令行里有 chat_id、open_id 与 Markdown 正文。
-5. 删除 connect 的 `notice.rs` 与 `main.rs` 的 `Notice` 子命令，同步 README。
+1. 单独登记 `im_chat_search`：`resources/im.rs` 加动作，假 lark-cli 补 `+chat-search` 分支与夹具，`tests/resources.rs` 数量断言十六改十七；真 CLI 冒烟按群名搜一次。
+2. 给引擎加下标选择器与测试，这是唯一一处引擎改动。
+3. 新建 contact 资源，登记 `contact_search_user` 与 `im_messages_send`；改文件头的资源与动作数量表述、`resources/mod.rs` 的模块表与 `tests/resources.rs` 的数量断言（动作到十九、资源到七个）。
+4. 假 lark-cli 补 `+messages-send`、`contact +search-user` 分支与夹具；分支顺序排在 `+messages` 之前。
+5. 写按名称与按 id 两条定义，端到端断言命令行里有 chat_id、open_id 与 Markdown 正文。
+6. 删除 connect 的 `notice.rs` 与 `main.rs` 的 `Notice` 子命令，同步 README。
 
 ## 验收判据
 
+- 先行的 `im_chat_search` 单独过判据：拼出 `im +chat-search --query … --as user --format json`，原始响应不落盘，数量断言十六改十七。
 - 三个动作各自拼出带 `--as user` 的命令行；原始响应不落盘。
 - 按名称定义能取到 `chats[0].chat_id` 与 `users[0].open_id`，正文里 @ 标签完整。
 - 找不到群或人时不发消息，错误来自必填校验。

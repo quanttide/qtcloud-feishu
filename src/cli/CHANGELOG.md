@@ -51,6 +51,11 @@
 
 ### Changed
 
+- 迁入指南（`docs/dev-guide/`）：顺序拆出 `im_chat_search` 先行——班级群取数链第一步（群名 → chat_id）
+  与聊天搜索、群通知的共同前置，动作断言先十六后十七；补 `+chat-search` 真 CLI 冒烟事实
+  （2026-12-04：参数在表、返回 `data.chats`、`data.total` 有命中也可能报 0）与同一份群消息
+  过两遍 `import` 的去重判据；修正三处过时表述（动作数量十六、命令面已有 `import`、邮件发送已迁入）
+
 - 文档去掉对实验室的同步拷贝依赖：实验室 `examples/quanttide-feishu-lab` 已收为骨架，流程 YAML、
   夹具与测试设施的正本在本仓库——`CONTRIBUTING.md` 方法改为两步（样例先写 → 共用代码才提炼），
   删「同步拷贝」一节；`README.md`、`docs/index.md` 的实验室引用同步改写
